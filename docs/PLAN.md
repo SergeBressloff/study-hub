@@ -86,7 +86,7 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
 
 - [x] **Phase 0 — Foundations** (done 2026-09-23)
 - [x] **Phase 1 — Workspace + PDF reader** (done 2026-09-23)
-- [ ] Phase 2 — Notes linked to reading ← next
+- [ ] Phase 2 — Notes linked to reading ← in progress
 - [ ] Phase 3 — Models + agent
 - [ ] Phase 4 — Tasks & time management
 - [ ] Phase 5 — Deliverables & practice
@@ -127,6 +127,14 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Unlinked modules** keep their notes in `~/Documents/Study Hub/Notes/<Module>/` (used from Phase 2).
 - **Deleting a module** deletes its readings, highlights and PDF copies in the Library, after a confirmation. A linked folder is never touched.
 - **The vault safeguards above still apply** to linked folders.
+
+**Phase 2 plan (2026-09-23)**
+
+- **Editor:** CodeMirror 6, editing the Markdown source with live styling. The file on disk is exactly what was typed.
+- **Organisation:** each reading has its own note at `<notes dir>/Reading notes/<Reading title>.md`, created the first time it's opened. The Notes pane also lists the module's other `.md` files.
+- **Send highlight** goes in at the last cursor position in the open note, or at the end if the note hasn't been clicked into.
+- **Safeguard scope:** the user's own edits and sends can go into any note. "Only rewrite notes the app created" limits automatic and agent edits. Never overwriting a file changed on disk always applies.
+- **Work order:** `chore/path-rules` → `feat/notes-editor` → `feat/send-highlight` → `feat/studyhub-links`.
 
 **Git routine (2026-09-23)**
 
