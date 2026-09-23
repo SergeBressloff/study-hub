@@ -1,0 +1,10 @@
+#!/bin/bash
+# Git runs this before every commit (Claude's or yours). If any check fails, the commit is
+# refused. Enabled by `git config core.hooksPath .githooks`, which `npm install` sets up.
+# To skip it in an emergency: git commit --no-verify
+set -e
+echo "pre-commit: typecheck, lint, tests…"
+npm run --silent typecheck
+npm run --silent lint
+npx vitest run --silent >/dev/null || { echo "pre-commit: tests failed (run npm test)"; exit 1; }
+echo "pre-commit: all checks passed"

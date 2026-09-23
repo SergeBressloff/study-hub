@@ -118,3 +118,12 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Pane layout** is saved in the renderer's localStorage (a per-machine preference, not data).
 - **Highlights list:** a toggleable sidebar inside the Reading pane.
 - **Agent pane:** collapses to a thin rail (» / «). Other panes could get the same if space is tight.
+
+**Git routine (2026-09-23)**
+
+- **Approval:** Claude asks before every commit.
+- **Branches:** a short branch per piece of work (`feat/…`, `fix/…`), merged to `main` with `--no-ff`, then pushed.
+- **One commit per working change,** with Conventional Commits messages.
+- **Pre-commit hook:** `.githooks/pre-commit` runs typecheck, lint and tests.
+- **Backup:** a private GitHub repo, with `main` pushed after each merge.
+- **The routine** is written up in the `/commit` skill.

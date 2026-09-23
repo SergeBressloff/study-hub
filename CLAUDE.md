@@ -32,9 +32,16 @@ Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 
 - **Renderer code never imports Electron or Node modules.** Everything goes through `window.api`, and each IPC channel is typed in `src/shared/`.
 - **Secrets** (API keys, OAuth tokens) stay in the main process, encrypted with `safeStorage`. They never reach the renderer, logs or git.
-- **Notes are plain `.md` files** in a folder the user chooses, which may be their Obsidian vault. Don't add proprietary syntax. Link back to PDF positions with standard Markdown links.
+- **Notes are plain `.md` files.** Each module either links to a folder (often in the user's Obsidian vault) or uses `~/Documents/Study Hub/Notes/<Module>/`. Don't add proprietary syntax. Link back to PDF positions with standard Markdown links.
 - **Pure logic** (pacing maths, model routing, parsing) lives in plain functions with Vitest tests. Components stay thin.
 - Use Tailwind for styling, and give every colour a `dark:` variant.
+
+## Git routine
+
+- **Commit with the `/commit` skill,** and always ask the user before each commit.
+- **Work on a branch** (`feat/…`, `fix/…`, …), never directly on `main`. Merge to `main` with `--no-ff` when the work is done, then push to the private GitHub remote.
+- **Make one commit per working change,** with a Conventional Commits message (`feat(library): …`).
+- **A git pre-commit hook** (`.githooks/pre-commit`, enabled by `npm install`) runs typecheck, lint and tests before every commit.
 
 ## Hooks (in `.claude/settings.json`)
 
