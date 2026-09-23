@@ -5,7 +5,7 @@ const byText = (sel, text) =>
 const until = async (fn, ms = 8000) => {
   const t = Date.now()
   while (Date.now() - t < ms) {
-    const v = fn()
+    const v = await fn()
     if (v) return v
     await sleep(100)
   }

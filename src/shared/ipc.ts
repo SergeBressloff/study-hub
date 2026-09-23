@@ -7,6 +7,9 @@ import type {
   ModulePatch,
   NewHighlight,
   NewModule,
+  NoteContent,
+  NoteFile,
+  NoteWriteResult,
   Reading
 } from './types'
 
@@ -39,13 +42,43 @@ export interface IpcContract {
   'highlights:create': (input: NewHighlight) => Highlight
   'highlights:update': (id: string, patch: HighlightPatch) => Highlight
   'highlights:delete': (id: string) => void
+
+  // Notes: paths are relative to the module's notes folder (see `notesDirFor` in src/main/notes.ts).
+  'notes:list': (moduleId: string) => NoteFile[]
+  'notes:read': (moduleId: string, relPath: string) => NoteContent
+  /** Refuses with `conflict` if the file changed on disk since `baseMtimeMs` (null: a new file). */
+  'notes:write': (
+    moduleId: string,
+    relPath: string,
+    content: string,
+    baseMtimeMs: number | null
+  ) => NoteWriteResult
+  /** Saves `content` next to the note as "<name> (my copy).md" and returns the copy. */
+  'notes:saveCopy': (moduleId: string, relPath: string, content: string) => NoteContent
+  /** The reading's note, created in "Reading notes/" the first time. */
+  'notes:openForReading': (readingId: string) => NoteContent
+  /** Watches this module's notes folder for outside changes (null stops watching). */
+  'notes:watch': (moduleId: string | null) => void
 }
 
 export type IpcChannel = keyof IpcContract
+
+/** Events the main process pushes to the renderer, received with `window.api.on(event, listener)`. */
+export interface IpcEvents {
+  /** A file in the watched module's notes folder was added, changed, renamed or deleted. */
+  'notes:changed': (moduleId: string, relPath: string) => void
+}
+
+export type IpcEvent = keyof IpcEvents
 
 export interface Api {
   invoke<C extends IpcChannel>(
     channel: C,
     ...args: Parameters<IpcContract[C]>
   ): Promise<ReturnType<IpcContract[C]>>
+  /** Listens for an event from the main process. Returns a function that stops listening. */
+  on<E extends IpcEvent>(
+    event: E,
+    listener: (...args: Parameters<IpcEvents[E]>) => void
+  ): () => void
 }

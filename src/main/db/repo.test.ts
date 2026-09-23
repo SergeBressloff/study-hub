@@ -72,6 +72,10 @@ describe('readings and highlights', () => {
     repo.setLastPage(db, r.id, 12)
     expect(repo.getReading(db, r.id)?.lastPage).toBe(12)
 
+    expect(repo.getReadingNotePath(db, r.id)).toBeNull()
+    repo.setReadingNotePath(db, r.id, 'Reading notes/Hood 1983.md')
+    expect(repo.getReadingNotePath(db, r.id)).toBe('Reading notes/Hood 1983.md')
+
     const h = repo.createHighlight(db, {
       readingId: r.id,
       kind: 'text',

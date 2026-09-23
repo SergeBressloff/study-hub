@@ -25,7 +25,8 @@ Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 - `src/renderer/src/` is the React UI, with one folder per feature: `features/pdf`, `notes`, `agent`, `tasks`, `workspace`.
 - `src/shared/` holds types, IPC channel contracts and pure logic used by both sides (import as `@shared/...`).
 - **Adding an IPC channel:** add it to `IpcContract` in `src/shared/ipc.ts`, then implement it in `src/main/ipc.ts`. TypeScript flags any channel that's missing. The renderer calls `window.api.invoke('channel', ...args)`.
-- **Data:** SQLite via `node:sqlite`. The schema is in `src/main/db/schema.ts` (append a migration, never edit a shipped one), and queries are in `src/main/db/repo.ts`. Imported PDFs are copied to `~/Documents/Study Hub/Library/` (to `<profile>/library/` in /check-ui runs).
+- **Data:** SQLite via `node:sqlite`. The schema is in `src/main/db/schema.ts` (append a migration, never edit a shipped one), and queries are in `src/main/db/repo.ts`. Imported PDFs are copied to `~/Documents/Study Hub/Library/` (to `<profile>/library/` in /check-ui runs). Notes are read and written by `src/main/notes.ts`. Unlinked modules use `~/Documents/Study Hub/Notes/<Module>/` (`<profile>/notes/` in /check-ui runs).
+- **Main → renderer events:** declare them in `IpcEvents` (`src/shared/ipc.ts`), send them with `emit()` in `src/main/ipc.ts`, and listen with `window.api.on(event, cb)`, which returns an unsubscribe function.
 - **Seeing the UI:** use the `/check-ui` skill. It runs the app against a throwaway vault and screenshots it. The `STUDYHUB_*` dev switches are in `src/main/devHooks.ts`.
 
 ## Conventions

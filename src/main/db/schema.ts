@@ -55,6 +55,10 @@ const MIGRATIONS: string[] = [
   DROP TABLE modules;
   ALTER TABLE modules_new RENAME TO modules;
   DELETE FROM settings WHERE key = 'notesRoot';
+  `,
+  // 3: each reading remembers its note, as a path inside the module's notes folder.
+  `
+  ALTER TABLE readings ADD COLUMN note_path TEXT;
   `
 ]
 
