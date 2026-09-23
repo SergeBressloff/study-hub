@@ -11,7 +11,7 @@ Create the component `$ARGUMENTS` in `src/renderer/src/features/`.
 1. **Place it by feature.** `pdf/HighlightList` → `src/renderer/src/features/pdf/HighlightList.tsx`. Create the folder if it doesn't exist.
 2. **Shape:**
    - A named export, `export function ComponentName(props: ComponentNameProps): React.JSX.Element`
-   - A `ComponentNameProps` interface directly above the component, even if it's empty
+   - A `ComponentNameProps` interface directly above the component. If there are no props, leave out both the interface and the parameter (lint rejects unused ones)
    - Tailwind classes only (no CSS files), with `dark:` variants for colours
 3. **Keep logic out of JSX.** Put non-trivial logic (sorting, maths, parsing) in a plain function in `ComponentName.logic.ts`, and add `ComponentName.logic.test.ts` with Vitest.
 4. **Data access** goes through `window.api` (the preload bridge). Never import Electron or Node modules in the renderer.

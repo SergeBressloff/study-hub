@@ -10,9 +10,9 @@ The code lives in this repo. `CLAUDE.md` covers architecture and conventions. Th
 
 - **Electron + electron-vite + React + TypeScript.** Everything is TypeScript. Node in the main process can start local MCP servers and Ollama without trouble. It's easier for Claude to build and for the user to debug than Tauri, which needs Rust. Tauri remains an option later if app size matters.
 - **UI:** Tailwind with resizable panes (`react-resizable-panels`).
-- **PDF:** `pdfjs-dist` plus `react-pdf-highlighter-extended` for text and area highlights and comments.
+- **PDF:** `react-pdf` (pdf.js) for rendering. Text and area highlights are our own layer on top (see the Phase 1 decisions).
 - **Notes:** CodeMirror 6 or TipTap. Notes are plain `.md` files in a folder you choose, which can be your Obsidian vault, so nothing gets locked in.
-- **App data** (tasks, stages, highlights, model settings): SQLite via `better-sqlite3` and Drizzle ORM.
+- **App data** (tasks, stages, highlights, model settings): SQLite via Node's built-in `node:sqlite`, with plain SQL and numbered migrations (see the Phase 1 decisions).
 - **Models:** Vercel AI SDK (`ai`, `@ai-sdk/anthropic`, the Ollama provider). One `ModelRouter` picks a model from each task's privacy, cost and quality profile.
 - **Agent tools:** in-app tools (read the PDF and its highlights, edit notes, create or update tasks) plus MCP servers through `@modelcontextprotocol/sdk`.
 - **Integrations:** Google Calendar API (OAuth), `docx` and `pptxgenjs` for exporting to Word and PowerPoint, and Google Docs later.
@@ -85,8 +85,8 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
 ## Status
 
 - [x] **Phase 0 — Foundations** (done 2026-09-23)
-- [ ] **Phase 1 — Workspace + PDF reader** ← next
-- [ ] Phase 2 — Notes linked to reading
+- [x] **Phase 1 — Workspace + PDF reader** (done 2026-09-23)
+- [ ] Phase 2 — Notes linked to reading ← next
 - [ ] Phase 3 — Models + agent
 - [ ] Phase 4 — Tasks & time management
 - [ ] Phase 5 — Deliverables & practice
@@ -108,3 +108,13 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
   - The vault is under local git (no remote) as a safety net. The first snapshot commit was made on 2026-09-23.
 - **Study Hub note format:** everything the app needs goes under one `studyhub:` frontmatter key. Links back to the PDF use `studyhub://open?reading=…&page=…&hl=…`, which works from Obsidian too.
 - **To-dos:** tasks live only in the app's SQLite database. They are not written into notes as `- [ ]` checkboxes.
+
+**Phase 1 checkpoint (2026-09-23)**. All confirmed.
+
+- **SQLite:** Node's built-in `node:sqlite` instead of `better-sqlite3`. Electron 39 and Vitest both include it, so there's no native module to rebuild and tests run against a real database. Drizzle was dropped for now: queries are plain SQL in `src/main/db/repo.ts`, and schema changes are append-only migrations in `src/main/db/schema.ts`. Node currently prints an "experimental" warning for it.
+- **Highlighting:** `react-pdf-highlighter-extended` only supports React 18 and hasn't been updated since 2024, so highlights are our own layer. They're stored as rects in page fractions (0–1), so they survive zoom and resize.
+- **pdf.js legacy build:** pdf.js 6 uses JavaScript newer than Electron 39's Chromium, so the `pdfjs-dist` import is aliased to its legacy (polyfilled) build in `electron.vite.config.ts`. This can be removed once Electron catches up.
+- **App data location:** the database is in `~/Library/Application Support/study-hub/studyhub.db`. Imported PDFs are in a visible `~/Documents/Study Hub/Library/<Module>/` (confirmed at the checkpoint), and an old library folder is moved there on launch.
+- **Pane layout** is saved in the renderer's localStorage (a per-machine preference, not data).
+- **Highlights list:** a toggleable sidebar inside the Reading pane.
+- **Agent pane:** collapses to a thin rail (» / «). Other panes could get the same if space is tight.

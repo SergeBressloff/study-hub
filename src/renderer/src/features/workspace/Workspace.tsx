@@ -1,0 +1,66 @@
+import { useState } from 'react'
+import { Group, Panel, Separator, useDefaultLayout, usePanelRef } from 'react-resizable-panels'
+import type { Reading } from '@shared/types'
+import { LibraryPane } from '../library/LibraryPane'
+import { ReadingPane } from '../pdf/ReadingPane'
+import { NotesPane } from '../notes/NotesPane'
+import { AgentPane } from '../agent/AgentPane'
+
+/**
+ * The main window: Library | Reading | Notes | Agent, side by side in resizable panes.
+ * Pane sizes are saved in localStorage, so the layout comes back the way you left it.
+ */
+export function Workspace(): React.JSX.Element {
+  const [reading, setReading] = useState<Reading | null>(null)
+  const layout = useDefaultLayout({ id: 'workspace', storage: localStorage })
+  // The agent pane collapses to a thin rail. Its state follows the panel, so dragging it
+  // closed works too.
+  const agentRef = usePanelRef()
+  const [agentCollapsed, setAgentCollapsed] = useState(false)
+
+  return (
+    <Group
+      orientation="horizontal"
+      className="h-full"
+      defaultLayout={layout.defaultLayout}
+      onLayoutChanged={layout.onLayoutChanged}
+    >
+      <Panel id="library" defaultSize="16" minSize={180}>
+        <LibraryPane openReadingId={reading?.id ?? null} onOpenReading={setReading} />
+      </Panel>
+      <PaneSeparator />
+      <Panel id="reading" defaultSize="44" minSize={320}>
+        <ReadingPane reading={reading} />
+      </Panel>
+      <PaneSeparator />
+      <Panel id="notes" defaultSize="22" minSize={200}>
+        <NotesPane />
+      </Panel>
+      <PaneSeparator />
+      <Panel
+        id="agent"
+        defaultSize="18"
+        minSize={200}
+        collapsible
+        collapsedSize={36}
+        panelRef={agentRef}
+        onResize={() => setAgentCollapsed(agentRef.current?.isCollapsed() ?? false)}
+      >
+        <AgentPane
+          collapsed={agentCollapsed}
+          onToggle={() =>
+            agentRef.current?.isCollapsed()
+              ? agentRef.current.expand()
+              : agentRef.current?.collapse()
+          }
+        />
+      </Panel>
+    </Group>
+  )
+}
+
+function PaneSeparator(): React.JSX.Element {
+  return (
+    <Separator className="w-px bg-neutral-200 transition-colors hover:bg-sky-500 data-[separator=active]:bg-sky-500 dark:bg-neutral-800 dark:hover:bg-sky-500" />
+  )
+}

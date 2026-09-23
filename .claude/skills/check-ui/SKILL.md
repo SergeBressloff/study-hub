@@ -1,0 +1,45 @@
+---
+name: check-ui
+description: Launch Study Hub against a throwaway vault and profile, optionally drive the UI with a scripted flow, and screenshot it so Claude can see the result. Use after changing anything visible, to confirm a UI flow really works, or when asked to check or screenshot the app.
+argument-hint: '[flow name, e.g. highlight] [light|dark]'
+---
+
+# Check the UI
+
+Build the app, run it with test data, and look at a screenshot. This never touches the user's real vault or app data.
+
+## Run it
+
+```bash
+scripts/check-ui/run.sh "$CLAUDE_JOB_DIR/tmp/check.png" <flow> <theme>
+```
+
+If `$CLAUDE_JOB_DIR` isn't set, save to a temporary folder instead.
+
+- `<flow>` (optional) is a script in `scripts/check-ui/flows/` (without `.js`) or a path to one. Leave it out to screenshot the start screen.
+  - `open-reading` opens the sample PDF.
+  - `highlight` makes a text highlight and an area highlight, then opens the edit popover.
+- `<theme>` is `light`, `dark` or `system`. For visual changes, check both `light` and `dark`: every colour needs a `dark:` variant.
+
+Then **Read the PNG** and look at it. The terminal output shows the flow's return value, any `[page error]` or `[page warning]` lines from the renderer, and the work folder.
+
+## How it works
+
+`run.sh` does four things:
+
+1. Creates a vault with `Term N/Module` folders and a sample PDF. It uses `make-pdf.js`, which renders HTML to PDF with Electron.
+2. Runs `electron-vite preview` with the dev-only `STUDYHUB_*` switches in `src/main/devHooks.ts`: a separate profile, a fixture that imports the PDF, a theme, the flow script and the screenshot path.
+3. Prepends `helpers.js` to the flow (`sleep`, `byText`, `until`, `openReading`) and runs it inside the page.
+4. Always takes a screenshot, including when the flow fails, so you can see the state it failed in.
+
+Set `CHECKUI_DIR=<folder>` to reuse a work folder across runs. For example, you can check that highlights are still there after a restart.
+
+## Writing a new flow
+
+Add `scripts/check-ui/flows/<name>.js` as an async IIFE that returns a short status string. Drive the UI with DOM events:
+
+- `click()` for buttons.
+- `dispatchEvent(new PointerEvent(...))` for drags.
+- A `Range` plus a `mouseup` for text selection.
+
+`highlight.js` has examples of all three. Use `await until(...)` to wait for elements instead of fixed sleeps. React state updates between events, so give the page a `sleep(...)` or an `until(...)` when a later step depends on an earlier one's re-render.

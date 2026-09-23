@@ -1,0 +1,66 @@
+import { DatabaseSync } from 'node:sqlite'
+
+/**
+ * Schema migrations, applied in order. SQLite's `user_version` records how many have run.
+ * Never edit a migration that has shipped. Add a new one to the end instead.
+ */
+const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE modules (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    term        TEXT,
+    folder_path TEXT NOT NULL UNIQUE,
+    source      TEXT NOT NULL CHECK (source IN ('scanned', 'manual'))
+  );
+
+  CREATE TABLE readings (
+    id           TEXT PRIMARY KEY,
+    module_id    TEXT NOT NULL REFERENCES modules(id),
+    title        TEXT NOT NULL,
+    library_path TEXT NOT NULL UNIQUE,
+    last_page    INTEGER NOT NULL DEFAULT 1,
+    added_at     TEXT NOT NULL
+  );
+
+  CREATE TABLE highlights (
+    id         TEXT PRIMARY KEY,
+    reading_id TEXT NOT NULL REFERENCES readings(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('text', 'area')),
+    page       INTEGER NOT NULL,
+    rects      TEXT NOT NULL,
+    text       TEXT NOT NULL DEFAULT '',
+    comment    TEXT NOT NULL DEFAULT '',
+    color      TEXT NOT NULL DEFAULT 'yellow',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX highlights_by_reading ON highlights(reading_id, page);
+  `
+]
+
+export function openDatabase(path: string): DatabaseSync {
+  const db = new DatabaseSync(path)
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+  migrate(db)
+  return db
+}
+
+function migrate(db: DatabaseSync): void {
+  const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
+  for (let v = user_version; v < MIGRATIONS.length; v++) {
+    db.exec('BEGIN')
+    try {
+      db.exec(MIGRATIONS[v])
+      db.exec(`PRAGMA user_version = ${v + 1}`)
+      db.exec('COMMIT')
+    } catch (err) {
+      db.exec('ROLLBACK')
+      throw err
+    }
+  }
+}

@@ -1,0 +1,96 @@
+import type { PageRect } from '@shared/types'
+
+/** A box in screen pixels, like a DOMRect. */
+export interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+const clamp01 = (n: number): number => Math.min(1, Math.max(0, n))
+
+/** Converts a screen box to page fractions, clipped to the page. Null if nothing is left. */
+export function toPageRect(box: Box, page: Box): PageRect | null {
+  const x1 = clamp01((box.left - page.left) / page.width)
+  const y1 = clamp01((box.top - page.top) / page.height)
+  const x2 = clamp01((box.left + box.width - page.left) / page.width)
+  const y2 = clamp01((box.top + box.height - page.top) / page.height)
+  if (x2 - x1 <= 0 || y2 - y1 <= 0) return null
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
+}
+
+/**
+ * Turns a text selection's client rects into highlight rects on one page.
+ * The browser returns one rect per text fragment (often per word, without the spaces), in no
+ * reliable order. So fragments are grouped into lines, sorted left to right, and merged across
+ * word gaps, giving one solid bar per line. A gap wider than 1.5× the line height (such as a
+ * column gutter) starts a new bar.
+ */
+export function selectionToPageRects(clientRects: Box[], page: Box): PageRect[] {
+  const boxes = clientRects
+    .map((r) => clip(r, page))
+    .filter((r): r is Box => r !== null)
+    .sort((a, b) => a.top + a.height / 2 - (b.top + b.height / 2))
+
+  const lines: Box[][] = []
+  for (const box of boxes) {
+    const line = lines.find((l) => sameLine(l[0], box))
+    if (line) line.push(box)
+    else lines.push([box])
+  }
+
+  const bars: Box[] = []
+  for (const line of lines) {
+    line.sort((a, b) => a.left - b.left)
+    let bar = { ...line[0] }
+    for (const box of line.slice(1)) {
+      const maxGap = 1.5 * Math.max(bar.height, box.height)
+      if (box.left <= bar.left + bar.width + maxGap) {
+        const right = Math.max(bar.left + bar.width, box.left + box.width)
+        const top = Math.min(bar.top, box.top)
+        const bottom = Math.max(bar.top + bar.height, box.top + box.height)
+        bar = { left: bar.left, top, width: right - bar.left, height: bottom - top }
+      } else {
+        bars.push(bar)
+        bar = { ...box }
+      }
+    }
+    bars.push(bar)
+  }
+
+  return bars.map((b) => toPageRect(b, page)).filter((r): r is PageRect => r !== null)
+}
+
+/** The part of a box inside the page, in pixels. Null if none of it is. */
+function clip(box: Box, page: Box): Box | null {
+  const left = Math.max(box.left, page.left)
+  const top = Math.max(box.top, page.top)
+  const right = Math.min(box.left + box.width, page.left + page.width)
+  const bottom = Math.min(box.top + box.height, page.top + page.height)
+  if (right - left <= 0 || bottom - top <= 0) return null
+  return { left, top, width: right - left, height: bottom - top }
+}
+
+/** Two boxes are on the same line when they overlap vertically by more than half the smaller one. */
+function sameLine(a: Box, b: Box): boolean {
+  const overlap = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top)
+  return overlap > 0.5 * Math.min(a.height, b.height)
+}
+
+/** The rectangle between two drag points, in page fractions. */
+export function dragToPageRect(
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+  page: Box
+): PageRect | null {
+  return toPageRect(
+    {
+      left: Math.min(start.x, end.x),
+      top: Math.min(start.y, end.y),
+      width: Math.abs(end.x - start.x),
+      height: Math.abs(end.y - start.y)
+    },
+    page
+  )
+}

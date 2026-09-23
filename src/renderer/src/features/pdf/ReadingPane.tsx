@@ -1,0 +1,300 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Document, type DocumentProps } from 'react-pdf'
+import type { Highlight, HighlightColor, PageRect, Reading } from '@shared/types'
+import { PDF_OPTIONS } from './pdfjs'
+import { PdfPage } from './PdfPage'
+import { HighlightList } from './HighlightList'
+import { HighlightPopover } from './HighlightPopover'
+import { useHighlights } from './useHighlights'
+import { selectionToPageRects } from './geometry'
+
+export interface ReadingPaneProps {
+  reading: Reading | null
+}
+
+export function ReadingPane({ reading }: ReadingPaneProps): React.JSX.Element {
+  if (!reading) {
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-neutral-500 dark:text-neutral-400">
+        Open a reading from the Library, or import a PDF into a module.
+      </div>
+    )
+  }
+  // key: a fresh viewer per reading, so no state leaks between PDFs.
+  return <PdfViewer key={reading.id} reading={reading} />
+}
+
+type LoadedPdf = Parameters<NonNullable<DocumentProps['onLoadSuccess']>>[0]
+
+/** A highlight being created: text selected or area drawn, waiting for a colour. */
+interface Pending {
+  kind: Highlight['kind']
+  page: number
+  rects: PageRect[]
+  text: string
+  anchor: { x: number; y: number }
+}
+
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
+function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
+  const { highlights, create, update, remove } = useHighlights(reading.id)
+  const [file, setFile] = useState<{ data: Uint8Array } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [pageSizes, setPageSizes] = useState<{ width: number; height: number }[]>([])
+  const [zoom, setZoom] = useState(1)
+  const [areaMode, setAreaMode] = useState(false)
+  const [showList, setShowList] = useState(true)
+  const [currentPage, setCurrentPage] = useState(reading.lastPage)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [active, setActive] = useState<{ id: string; anchor: { x: number; y: number } } | null>(
+    null
+  )
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [paneWidth, setPaneWidth] = useState(0)
+  const restored = useRef(false)
+
+  useEffect(() => {
+    window.api
+      .invoke('readings:readFile', reading.id)
+      .then((data) => setFile({ data }))
+      .catch((e: Error) => setError(e.message))
+  }, [reading.id])
+
+  // Track the pane's width so pages fit it.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => setPaneWidth(entry.contentRect.width))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const onLoad = useCallback(async (pdf: LoadedPdf) => {
+    const sizes: { width: number; height: number }[] = []
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const { width, height } = (await pdf.getPage(i)).getViewport({ scale: 1 })
+      sizes.push({ width, height })
+    }
+    setPageSizes(sizes)
+  }, [])
+
+  const pageWidth = Math.max(200, (paneWidth - 32) * zoom)
+
+  // Scrolls so that `fraction` of the way down the page sits near the top, with some context above.
+  const scrollToPage = useCallback((page: number, fraction = 0, smooth = false) => {
+    const container = scrollRef.current
+    const el = container?.querySelector<HTMLElement>(`[data-page="${page}"]`)
+    if (!container || !el) return
+    container.scrollTo({
+      top: el.offsetTop + fraction * el.offsetHeight - (fraction > 0 ? 120 : 16),
+      behavior: smooth ? 'smooth' : 'auto'
+    })
+  }, [])
+
+  // Reopen at the page the user was last on.
+  useEffect(() => {
+    if (restored.current || pageSizes.length === 0 || paneWidth === 0) return
+    restored.current = true
+    requestAnimationFrame(() => scrollToPage(reading.lastPage))
+  }, [pageSizes.length, paneWidth, reading.lastPage, scrollToPage])
+
+  // Work out the current page while scrolling, and save it (debounced).
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const onScroll = (): void => {
+    const container = scrollRef.current
+    if (!container) return
+    const probe = container.scrollTop + container.clientHeight / 3
+    let page = 1
+    for (const el of container.querySelectorAll<HTMLElement>('[data-page]')) {
+      if (el.offsetTop <= probe) page = Number(el.dataset.page)
+      else break
+    }
+    if (page !== currentPage) {
+      setCurrentPage(page)
+      clearTimeout(saveTimer.current)
+      saveTimer.current = setTimeout(
+        () => window.api.invoke('readings:setLastPage', reading.id, page),
+        800
+      )
+    }
+  }
+
+  // Selecting text on a page offers to highlight it.
+  const onMouseUp = (e: React.MouseEvent): void => {
+    if (areaMode) return
+    const sel = window.getSelection()
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return
+    const range = sel.getRangeAt(0)
+    const pageEl = (range.startContainer.parentElement ?? null)?.closest<HTMLElement>('[data-page]')
+    if (!pageEl) return
+    const rects = selectionToPageRects(
+      Array.from(range.getClientRects()),
+      pageEl.getBoundingClientRect()
+    )
+    const text = sel.toString().replace(/\s+/g, ' ').trim()
+    if (rects.length === 0 || !text) return
+    setActive(null)
+    setPending({
+      kind: 'text',
+      page: Number(pageEl.dataset.page),
+      rects,
+      text,
+      anchor: { x: e.clientX, y: e.clientY }
+    })
+  }
+
+  const savePending = async (color: HighlightColor, comment: string): Promise<void> => {
+    if (!pending) return
+    const { kind, page, rects, text } = pending
+    await create({ readingId: reading.id, kind, page, rects, text, color, comment })
+    window.getSelection()?.removeAllRanges()
+    setPending(null)
+    setAreaMode(false)
+  }
+
+  const activeHighlight = active ? highlights.find((h) => h.id === active.id) : undefined
+
+  const jumpTo = (h: Highlight): void => {
+    scrollToPage(h.page, h.rects[0]?.y ?? 0, true)
+    setPending(null)
+    setActive(null)
+  }
+
+  const highlightsByPage = useMemo(() => {
+    const map = new Map<number, Highlight[]>()
+    for (const h of highlights) map.set(h.page, [...(map.get(h.page) ?? []), h])
+    return map
+  }, [highlights])
+
+  const button =
+    'rounded px-2 py-1 text-sm text-neutral-700 hover:bg-neutral-200 disabled:opacity-40 dark:text-neutral-300 dark:hover:bg-neutral-700'
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-1 border-b border-neutral-200 px-3 py-1.5 dark:border-neutral-800">
+        <h2
+          className="mr-auto truncate text-sm font-medium text-neutral-800 dark:text-neutral-100"
+          title={reading.title}
+        >
+          {reading.title}
+        </h2>
+        <span className="px-2 text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
+          {pageSizes.length ? `${currentPage} / ${pageSizes.length}` : ''}
+        </span>
+        <button
+          className={button}
+          disabled={zoom <= ZOOMS[0]}
+          onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) - 1])}
+          title="Zoom out"
+        >
+          −
+        </button>
+        <span className="w-10 text-center text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button
+          className={button}
+          disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
+          onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) + 1])}
+          title="Zoom in"
+        >
+          +
+        </button>
+        <button
+          className={`${button} ${areaMode ? 'bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200' : ''}`}
+          onClick={() => setAreaMode((a) => !a)}
+          title="Draw a box to highlight a figure or table"
+        >
+          Area
+        </button>
+        <button
+          className={`${button} ${showList ? 'bg-neutral-200 dark:bg-neutral-700' : ''}`}
+          onClick={() => setShowList((s) => !s)}
+          title="Show highlights"
+        >
+          Highlights {highlights.length > 0 && `(${highlights.length})`}
+        </button>
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          onMouseUp={onMouseUp}
+          className="relative min-w-0 flex-1 overflow-auto bg-neutral-100 px-4 py-4 dark:bg-neutral-950"
+        >
+          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          {file && (
+            <Document
+              file={file}
+              options={PDF_OPTIONS}
+              onLoadSuccess={onLoad}
+              onLoadError={(e) => setError(e.message)}
+              loading={<p className="text-sm text-neutral-500 dark:text-neutral-400">Loading…</p>}
+            >
+              {pageWidth > 0 &&
+                pageSizes.map((size, i) => (
+                  <PdfPage
+                    key={i + 1}
+                    pageNumber={i + 1}
+                    width={pageWidth}
+                    height={(pageWidth * size.height) / size.width}
+                    highlights={highlightsByPage.get(i + 1) ?? []}
+                    activeId={active?.id ?? null}
+                    areaMode={areaMode}
+                    onArea={(page, rect, anchor) =>
+                      setPending({ kind: 'area', page, rects: [rect], text: '', anchor })
+                    }
+                    onHighlightClick={(id, anchor) => {
+                      setPending(null)
+                      setActive({ id, anchor })
+                    }}
+                  />
+                ))}
+            </Document>
+          )}
+        </div>
+
+        {showList && (
+          <aside className="w-64 shrink-0 overflow-y-auto border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+            <HighlightList
+              highlights={highlights}
+              activeId={active?.id ?? null}
+              onSelect={jumpTo}
+            />
+          </aside>
+        )}
+      </div>
+
+      {pending && (
+        <HighlightPopover
+          isNew
+          anchor={pending.anchor}
+          color="yellow"
+          comment=""
+          onSave={savePending}
+          onClose={() => setPending(null)}
+        />
+      )}
+      {active && activeHighlight && (
+        <HighlightPopover
+          key={active.id}
+          isNew={false}
+          anchor={active.anchor}
+          color={activeHighlight.color}
+          comment={activeHighlight.comment}
+          onSave={async (color, comment) => {
+            await update(active.id, { color, comment })
+            setActive(null)
+          }}
+          onDelete={async () => {
+            await remove(active.id)
+            setActive(null)
+          }}
+          onClose={() => setActive(null)}
+        />
+      )}
+    </div>
+  )
+}
