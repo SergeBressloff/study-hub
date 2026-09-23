@@ -6,6 +6,7 @@ import { openDatabase } from './db/schema'
 import { registerIpc } from './ipc'
 import { applyUserDataOverride, loadFixture, runScreenshotHooks, usesTestProfile } from './devHooks'
 import { moveLibrary } from './library'
+import { guardClose } from './closeGuard'
 
 applyUserDataOverride()
 
@@ -22,6 +23,9 @@ function createWindow(): BrowserWindow {
       sandbox: false
     }
   })
+
+  // Pending note edits are saved before the window closes.
+  guardClose(mainWindow)
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()

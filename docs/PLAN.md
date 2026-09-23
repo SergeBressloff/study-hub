@@ -87,8 +87,8 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
 
 - [x] **Phase 0 — Foundations** (done 2026-09-23)
 - [x] **Phase 1 — Workspace + PDF reader** (done 2026-09-23)
-- [ ] Phase 2 — Notes alongside the reading ← in progress (checkpoint next)
-- [ ] Phase 3 — Models + agent
+- [x] **Phase 2 — Notes alongside the reading** (done 2026-09-23)
+- [ ] Phase 3 — Models + agent ← next
 - [ ] Phase 4 — Tasks & time management
 - [ ] Phase 5 — Deliverables & practice
 - [ ] Phase 6 — MCP integrations
@@ -141,6 +141,15 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Plain notes:** new notes are just `# Title`. There's no frontmatter. The app tracks each reading's note by its path in the database (`readings.note_path`). If that file is renamed or moved outside the app, a fresh note is created and the renamed one is left alone. Notes made by the earlier version lose their `studyhub:` frontmatter the next time they're opened.
 - **Other notes:** "+" in the Notes pane creates a note at the top of the module's notes folder. The picker lists every `.md` file in the folder.
 - **Frontmatter in your own notes** (e.g. Obsidian tags) opens folded as a "Properties" pill. A ›/⌄ marker next to line 1 shows and hides it.
+
+**Phase 2 checkpoint (2026-09-23)**. All confirmed.
+
+- **Reading notes stay in a `Reading notes/` subfolder** of the module's notes folder, apart from your own notes.
+- **Note picker:** a plain dropdown for now. A searchable list can come later if modules get big.
+- **New notes ("+")** go at the top of the module's notes folder, as Obsidian would do.
+- **Reading note names** use the reading's full title.
+- **Save on close:** closing the window or ⌘Q waits (at most 2 s) for the UI to save pending note edits (`src/main/closeGuard.ts`).
+- **Tip:** a module linked to a folder outside the Obsidian vault works fine, but its notes won't show in Obsidian.
 
 **Git routine (2026-09-23)**
 

@@ -61,6 +61,9 @@ export interface IpcContract {
   'notes:openForReading': (readingId: string) => NoteContent
   /** Watches this module's notes folder for outside changes (null stops watching). */
   'notes:watch': (moduleId: string | null) => void
+
+  /** Answers `app:beforeClose`: unsaved work is saved, so the window can close. */
+  'app:readyToClose': () => void
 }
 
 export type IpcChannel = keyof IpcContract
@@ -69,6 +72,8 @@ export type IpcChannel = keyof IpcContract
 export interface IpcEvents {
   /** A file in the watched module's notes folder was added, changed, renamed or deleted. */
   'notes:changed': (moduleId: string, relPath: string) => void
+  /** The window is about to close (or the app to quit). Save anything pending, then answer `app:readyToClose`. */
+  'app:beforeClose': () => void
 }
 
 export type IpcEvent = keyof IpcEvents

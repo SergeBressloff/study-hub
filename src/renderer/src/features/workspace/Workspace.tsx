@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Group, Panel, Separator, useDefaultLayout, usePanelRef } from 'react-resizable-panels'
 import type { Reading } from '@shared/types'
 import { LibraryPane } from '../library/LibraryPane'
 import { ReadingPane } from '../pdf/ReadingPane'
 import { NotesPane } from '../notes/NotesPane'
+import { saveAllNotes } from '../notes/useNote'
 import { AgentPane } from '../agent/AgentPane'
 
 /**
@@ -12,6 +13,15 @@ import { AgentPane } from '../agent/AgentPane'
  */
 export function Workspace(): React.JSX.Element {
   const [reading, setReading] = useState<Reading | null>(null)
+
+  // Before the window closes (or ⌘Q), save note edits still waiting for their autosave.
+  useEffect(
+    () =>
+      window.api.on('app:beforeClose', () => {
+        saveAllNotes().finally(() => window.api.invoke('app:readyToClose'))
+      }),
+    []
+  )
   const layout = useDefaultLayout({ id: 'workspace', storage: localStorage })
   // The agent pane collapses to a thin rail. Its state follows the panel, so dragging it
   // closed works too.

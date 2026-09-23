@@ -26,6 +26,7 @@ If `$CLAUDE_JOB_DIR` isn't set, save to a temporary folder instead.
   - `notes-edit` opens the sample reading's note, types into it and checks the autosave reached the file on disk.
   - `notes-new` creates a note with "+", types in it and checks it's saved. It also checks the reading note has no Properties pill.
   - `notes-properties` opens a note with Obsidian-style frontmatter and toggles it with the ›/⌄ marker (the screenshot shows it unfolded).
+  - `notes-close` types and closes the window at once. There's no screenshot: check that "Typed just before closing" is in `<work folder>/vault/Term 3/Public Policy/Reading notes/*.md`.
   - `notes-conflict` types, then changes the note on disk before the autosave runs. The conflict banner should appear and the file on disk must keep the outside edit.
 - `<theme>` is `light`, `dark` or `system`. For visual changes, check both `light` and `dark`: every colour needs a `dark:` variant.
 
@@ -40,7 +41,7 @@ Then **Read the PNG** and look at it. The terminal output shows the flow's retur
 3. Prepends `helpers.js` to the flow (`sleep`, `byText`, `until`, `openReading`) and runs it inside the page.
 4. Always takes a screenshot, including when the flow fails, so you can see the state it failed in.
 
-Set `CHECKUI_DIR=<folder>` to reuse a work folder across runs. For example, you can check that highlights are still there after a restart.
+Set `CHECKUI_DIR=<folder>` to reuse a work folder across runs. Don't wrap `run.sh` in `timeout`: it runs the app in a background process group, where the window may not paint and flows time out. For example, you can check that highlights are still there after a restart.
 
 ## Writing a new flow
 
