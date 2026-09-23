@@ -46,5 +46,6 @@ Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 
 ## Hooks (in `.claude/settings.json`)
 
+- Before each Edit or Write to a project file, the edit is blocked if the current branch is `main` (`.claude/hooks/require-branch.sh`). Create a work branch first.
 - After each Edit or Write, Prettier formats the file (`.claude/hooks/format-file.sh`).
 - When a turn ends, the project is typechecked if any TypeScript changed. Errors are sent back to Claude to fix (`.claude/hooks/typecheck.sh`).
