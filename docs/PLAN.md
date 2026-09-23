@@ -34,10 +34,11 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
 - Import a PDF into a module. Highlight, comment and list highlights. Save them to SQLite.
 - _Learning:_ use plan mode for features. A `/check-ui` skill that launches the app and takes screenshots.
 
-### Phase 2 — Notes linked to reading
+### Phase 2 — Notes alongside the reading
 
-- Markdown notes pane with the vault folder picker.
-- "Send highlight to notes" inserts a quote plus a link back that opens the PDF at that spot.
+- A Markdown notes pane (CodeMirror 6) on plain `.md` files in each module's notes folder.
+- One note per reading, created on first open, plus "New note" for other notes in the module.
+- Autosave, with edits made in Obsidian picked up live and never overwritten.
 - _Learning:_ path-scoped rules, such as conventions for `src/main/` and `src/renderer/`.
 
 ### Phase 3 — Models + agent
@@ -86,7 +87,7 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
 
 - [x] **Phase 0 — Foundations** (done 2026-09-23)
 - [x] **Phase 1 — Workspace + PDF reader** (done 2026-09-23)
-- [ ] Phase 2 — Notes linked to reading ← in progress
+- [ ] Phase 2 — Notes alongside the reading ← in progress (checkpoint next)
 - [ ] Phase 3 — Models + agent
 - [ ] Phase 4 — Tasks & time management
 - [ ] Phase 5 — Deliverables & practice
@@ -103,10 +104,10 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Notes folder:** the app works inside the existing Obsidian vault (`~/AI_and_Society/Notes`). A Study Hub module is an existing module folder (`Term N/<Module>/`). Reading notes go in a `Reading notes/` subfolder of the module. The notes root is a setting, so it can change later.
 - **Finding modules:** found automatically from the `Term N/<Module>` folders, and module folders can also be added by hand.
 - **Vault safeguards:**
-  - The app only rewrites notes it created (marked with `studyhub.id` in the frontmatter). It can read other notes, but the agent's edits to them need an approved diff.
+  - The app only rewrites notes it created (since Phase 2: the notes the database records as a reading's note). It can read other notes, but the agent's edits to them need an approved diff.
   - Changes made on disk (in Obsidian) are picked up live. The app never overwrites a file that changed since it was loaded.
   - The vault is under local git (no remote) as a safety net. The first snapshot commit was made on 2026-09-23.
-- **Study Hub note format:** everything the app needs goes under one `studyhub:` frontmatter key. Links back to the PDF use `studyhub://open?reading=…&page=…&hl=…`, which works from Obsidian too.
+- ~~**Study Hub note format:** a `studyhub:` frontmatter key and `studyhub://` links back to the PDF.~~ Replaced in Phase 2: notes carry no app metadata or links (see below).
 - **To-dos:** tasks live only in the app's SQLite database. They are not written into notes as `- [ ]` checkboxes.
 
 **Phase 1 checkpoint (2026-09-23)**. All confirmed.
@@ -132,9 +133,14 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 
 - **Editor:** CodeMirror 6, editing the Markdown source with live styling. The file on disk is exactly what was typed.
 - **Organisation:** each reading has its own note at `<notes dir>/Reading notes/<Reading title>.md`, created the first time it's opened. The Notes pane also lists the module's other `.md` files.
-- **Send highlight** goes in at the last cursor position in the open note, or at the end if the note hasn't been clicked into.
-- **Safeguard scope:** the user's own edits and sends can go into any note. "Only rewrite notes the app created" limits automatic and agent edits. Never overwriting a file changed on disk always applies.
-- **Work order:** `chore/path-rules` → `feat/notes-editor` → `feat/send-highlight` → `feat/studyhub-links`.
+- **Safeguard scope:** the user's own edits can go into any note. "Only rewrite notes the app created" limits automatic and agent edits. Never overwriting a file changed on disk always applies.
+
+**Phase 2 rework, after testing (2026-09-23)**
+
+- **Notes are for thoughts, not quotes.** A quote and its comment live together in the highlights panel. "Send highlight to notes" and `studyhub://` links were built, tried and dropped.
+- **Plain notes:** new notes are just `# Title`. There's no frontmatter. The app tracks each reading's note by its path in the database (`readings.note_path`). If that file is renamed or moved outside the app, a fresh note is created and the renamed one is left alone. Notes made by the earlier version lose their `studyhub:` frontmatter the next time they're opened.
+- **Other notes:** "+" in the Notes pane creates a note at the top of the module's notes folder. The picker lists every `.md` file in the folder.
+- **Frontmatter in your own notes** (e.g. Obsidian tags) opens folded as a "Properties" pill. A ›/⌄ marker next to line 1 shows and hides it.
 
 **Git routine (2026-09-23)**
 

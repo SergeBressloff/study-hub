@@ -55,6 +55,8 @@ export interface IpcContract {
   ) => NoteWriteResult
   /** Saves `content` next to the note as "<name> (my copy).md" and returns the copy. */
   'notes:saveCopy': (moduleId: string, relPath: string, content: string) => NoteContent
+  /** Creates a note at the top of the module's notes folder and returns it. */
+  'notes:create': (moduleId: string, name: string) => NoteFile
   /** The reading's note, created in "Reading notes/" the first time. */
   'notes:openForReading': (readingId: string) => NoteContent
   /** Watches this module's notes folder for outside changes (null stops watching). */

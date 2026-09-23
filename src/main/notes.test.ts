@@ -14,6 +14,7 @@ import type { Reading } from '@shared/types'
 import { openDatabase } from './db/schema'
 import * as repo from './db/repo'
 import {
+  createNote,
   isInside,
   listNotes,
   notesDirFor,
@@ -123,22 +124,41 @@ describe('openReadingNote', () => {
     return { db, dir, reading }
   }
 
-  it('creates the note once, then reopens it, even after a rename', () => {
+  it('creates a plain note once, then reopens it', () => {
     const { db, dir, reading: r } = setup()
     mkdirSync(dir)
 
     const created = openReadingNote(db, dir, r)
     expect(created.relPath).toBe('Reading notes/Hood 1983.md')
-    expect(created.content).toContain(`reading: ${r.id}`)
-    expect(created.content).toContain('# Hood 1983')
+    expect(created.content).toBe('# Hood 1983\n\n')
 
     writeFileSync(join(dir, created.relPath), created.content + 'My notes\n')
     expect(openReadingNote(db, dir, r).content).toContain('My notes')
+  })
 
+  it('starts a fresh note if the old one was renamed, leaving the renamed file alone', () => {
+    const { db, dir, reading: r } = setup()
+    mkdirSync(dir)
+    const created = openReadingNote(db, dir, r)
+    writeFileSync(join(dir, created.relPath), 'Kept')
     renameSync(join(dir, created.relPath), join(dir, 'Hood (renamed).md'))
-    expect(openReadingNote(db, dir, r).relPath).toBe('Hood (renamed).md')
-    expect(repo.getReadingNotePath(db, r.id)).toBe('Hood (renamed).md')
-    expect(listNotes(dir)).toHaveLength(1)
+
+    expect(openReadingNote(db, dir, r)).toMatchObject({
+      relPath: 'Reading notes/Hood 1983.md',
+      content: '# Hood 1983\n\n'
+    })
+    expect(readFileSync(join(dir, 'Hood (renamed).md'), 'utf8')).toBe('Kept')
+  })
+
+  it('removes the studyhub frontmatter that early versions wrote', () => {
+    const { db, dir, reading: r } = setup()
+    mkdirSync(join(dir, 'Reading notes'), { recursive: true })
+    const path = join(dir, 'Reading notes', 'Hood 1983.md')
+    writeFileSync(path, `---\nstudyhub:\n  id: n1\n  reading: ${r.id}\n---\n\n# Hood 1983\n\nOld`)
+    repo.setReadingNotePath(db, r.id, 'Reading notes/Hood 1983.md')
+
+    expect(openReadingNote(db, dir, r).content).toBe('# Hood 1983\n\nOld')
+    expect(readFileSync(path, 'utf8')).toBe('# Hood 1983\n\nOld')
   })
 
   it("doesn't take over an existing note with the same name", () => {
@@ -154,6 +174,18 @@ describe('openReadingNote', () => {
     const { db, dir, reading } = setup()
     expect(() => openReadingNote(db, dir, reading)).toThrow('missing')
     expect(existsSync(dir)).toBe(false)
+  })
+})
+
+describe('createNote', () => {
+  it('creates a titled note at the top of the folder, with a free name', () => {
+    const dir = tmp()
+    expect(createNote(dir, 'Essay ideas')).toEqual({
+      relPath: 'Essay ideas.md',
+      name: 'Essay ideas'
+    })
+    expect(createNote(dir, 'Essay ideas').relPath).toBe('Essay ideas (2).md')
+    expect(readFileSync(join(dir, 'Essay ideas.md'), 'utf8')).toBe('# Essay ideas\n\n')
   })
 })
 
