@@ -38,12 +38,14 @@ Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 
 ## Git routine
 
+- **Start every new feature, fix or change on a new branch, before editing any file.** Update `main` first (`git switch main && git pull`), then create the branch (`git switch -c feat/<topic>`). Use `feat/`, `fix/`, `refactor/`, `docs/` or `chore/`. Never edit or commit directly on `main`. If you find yourself on `main` with changes, create the branch before going further. The changes come along with it.
+- **Use one branch per piece of work** (a phase can have several). When it's done and the user agrees, merge it to `main` with `--no-ff`, delete it and push `main` to the private GitHub remote.
 - **Commit with the `/commit` skill,** and always ask the user before each commit.
-- **Work on a branch** (`feat/…`, `fix/…`, …), never directly on `main`. Merge to `main` with `--no-ff` when the work is done, then push to the private GitHub remote.
 - **Make one commit per working change,** with a Conventional Commits message (`feat(library): …`).
 - **A git pre-commit hook** (`.githooks/pre-commit`, enabled by `npm install`) runs typecheck, lint and tests before every commit.
 
 ## Hooks (in `.claude/settings.json`)
 
+- Before each Edit or Write to a project file, the edit is blocked if the current branch is `main` (`.claude/hooks/require-branch.sh`). Create a work branch first.
 - After each Edit or Write, Prettier formats the file (`.claude/hooks/format-file.sh`).
 - When a turn ends, the project is typechecked if any TypeScript changed. Errors are sent back to Claude to fix (`.claude/hooks/typecheck.sh`).
