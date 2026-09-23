@@ -19,6 +19,10 @@ If `$CLAUDE_JOB_DIR` isn't set, save to a temporary folder instead.
 - `<flow>` (optional) is a script in `scripts/check-ui/flows/` (without `.js`) or a path to one. Leave it out to screenshot the start screen.
   - `open-reading` opens the sample PDF.
   - `highlight` makes a text highlight and an area highlight, then opens the edit popover.
+  - `multiline-highlight` collapses the agent pane and highlights across several lines of justified text.
+  - `import-modules` opens "Import from folders" and ticks two folders (screenshot shows the checklist).
+  - `manage-modules` imports two folders and opens a module's "⋯" menu.
+  - `edit-module` opens the Edit dialog for a linked module.
 - `<theme>` is `light`, `dark` or `system`. For visual changes, check both `light` and `dark`: every colour needs a `dark:` variant.
 
 Then **Read the PNG** and look at it. The terminal output shows the flow's return value, any `[page error]` or `[page warning]` lines from the renderer, and the work folder.
@@ -27,8 +31,8 @@ Then **Read the PNG** and look at it. The terminal output shows the flow's retur
 
 `run.sh` does four things:
 
-1. Creates a vault with `Term N/Module` folders and a sample PDF. It uses `make-pdf.js`, which renders HTML to PDF with Electron.
-2. Runs `electron-vite preview` with the dev-only `STUDYHUB_*` switches in `src/main/devHooks.ts`: a separate profile, a fixture that imports the PDF, a theme, the flow script and the screenshot path.
+1. Creates a test vault of folders and a sample PDF. It uses `make-pdf.js`, which renders HTML to PDF with Electron. The fixture adds one module, Public Policy (group Term 3), linked to its vault folder and holding the PDF.
+2. Runs `electron-vite preview` with the dev-only `STUDYHUB_*` switches in `src/main/devHooks.ts`: a separate profile, the fixture, a theme, folder pickers that return the test vault instead of opening a dialog, the flow script and the screenshot path.
 3. Prepends `helpers.js` to the flow (`sleep`, `byText`, `until`, `openReading`) and runs it inside the page.
 4. Always takes a screenshot, including when the flow fails, so you can see the state it failed in.
 

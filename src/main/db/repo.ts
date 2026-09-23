@@ -5,7 +5,9 @@ import type {
   HighlightColor,
   HighlightPatch,
   Module,
+  ModulePatch,
   NewHighlight,
+  NewModule,
   Reading
 } from '@shared/types'
 
@@ -34,32 +36,66 @@ export type StoredModule = Omit<Module, 'missing'>
 const toModule = (r: Row): StoredModule => ({
   id: String(r.id),
   name: String(r.name),
-  term: r.term == null ? null : String(r.term),
-  folderPath: String(r.folder_path),
-  source: r.source as Module['source']
+  group: r.group_name == null ? null : String(r.group_name),
+  notesFolder: r.notes_folder == null ? null : String(r.notes_folder)
 })
 
 export function listModules(db: DatabaseSync): StoredModule[] {
-  return (db.prepare('SELECT * FROM modules ORDER BY term IS NULL, term, name').all() as Row[]).map(
-    toModule
-  )
-}
-
-/** Adds a module for a folder, or returns the existing one for that folder. */
-export function upsertModule(db: DatabaseSync, m: Omit<StoredModule, 'id'>): StoredModule {
-  const existing = db.prepare('SELECT * FROM modules WHERE folder_path = ?').get(m.folderPath) as
-    Row | undefined
-  if (existing) return toModule(existing)
-  const id = randomUUID()
-  db.prepare(
-    'INSERT INTO modules (id, name, term, folder_path, source) VALUES (?, ?, ?, ?, ?)'
-  ).run(id, m.name, m.term, m.folderPath, m.source)
-  return { id, ...m }
+  return (db.prepare('SELECT * FROM modules').all() as Row[]).map(toModule)
 }
 
 export function getModule(db: DatabaseSync, id: string): StoredModule | null {
   const row = db.prepare('SELECT * FROM modules WHERE id = ?').get(id) as Row | undefined
   return row ? toModule(row) : null
+}
+
+export function createModule(db: DatabaseSync, input: NewModule): StoredModule {
+  const m: StoredModule = {
+    id: randomUUID(),
+    name: input.name.trim(),
+    group: input.group?.trim() || null,
+    notesFolder: input.notesFolder ?? null
+  }
+  db.prepare('INSERT INTO modules (id, name, group_name, notes_folder) VALUES (?, ?, ?, ?)').run(
+    m.id,
+    m.name,
+    m.group,
+    m.notesFolder
+  )
+  return m
+}
+
+export function updateModule(db: DatabaseSync, id: string, patch: ModulePatch): StoredModule {
+  if (patch.name !== undefined)
+    db.prepare('UPDATE modules SET name = ? WHERE id = ?').run(patch.name.trim(), id)
+  if (patch.group !== undefined)
+    db.prepare('UPDATE modules SET group_name = ? WHERE id = ?').run(
+      patch.group?.trim() || null,
+      id
+    )
+  if (patch.notesFolder !== undefined)
+    db.prepare('UPDATE modules SET notes_folder = ? WHERE id = ?').run(patch.notesFolder, id)
+  const m = getModule(db, id)
+  if (!m) throw new Error(`No module with id ${id}`)
+  return m
+}
+
+/**
+ * Deletes a module, its readings and their highlights, in one transaction.
+ * Returns the library paths of the readings, so the caller can delete the PDF copies.
+ */
+export function deleteModule(db: DatabaseSync, id: string): string[] {
+  const paths = listReadings(db, id).map((r) => r.libraryPath)
+  db.exec('BEGIN')
+  try {
+    db.prepare('DELETE FROM readings WHERE module_id = ?').run(id)
+    db.prepare('DELETE FROM modules WHERE id = ?').run(id)
+    db.exec('COMMIT')
+  } catch (err) {
+    db.exec('ROLLBACK')
+    throw err
+  }
+  return paths
 }
 
 // ---- Readings ----

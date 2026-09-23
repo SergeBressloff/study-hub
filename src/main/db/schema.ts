@@ -40,18 +40,39 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   CREATE INDEX highlights_by_reading ON highlights(reading_id, page);
+  `,
+  // 2: modules no longer have to be vault folders. "term" becomes a free-text group, and the
+  // folder becomes an optional notes folder. The global notes folder setting goes away.
+  `
+  CREATE TABLE modules_new (
+    id           TEXT PRIMARY KEY,
+    name         TEXT NOT NULL,
+    group_name   TEXT,
+    notes_folder TEXT
+  );
+  INSERT INTO modules_new (id, name, group_name, notes_folder)
+    SELECT id, name, term, folder_path FROM modules;
+  DROP TABLE modules;
+  ALTER TABLE modules_new RENAME TO modules;
+  DELETE FROM settings WHERE key = 'notesRoot';
   `
 ]
 
 export function openDatabase(path: string): DatabaseSync {
   const db = new DatabaseSync(path)
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+  db.exec('PRAGMA journal_mode = WAL')
   migrate(db)
   return db
 }
 
+/** Exposed so tests can run the migrations on a hand-built old database. */
+export const migrateForTest = (db: DatabaseSync): void => migrate(db)
+
 function migrate(db: DatabaseSync): void {
   const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
+  // Migrations that rebuild a table need foreign keys off while they run. (SQLite ignores
+  // this pragma inside a transaction, so it's set around the loop.)
+  db.exec('PRAGMA foreign_keys = OFF')
   for (let v = user_version; v < MIGRATIONS.length; v++) {
     db.exec('BEGIN')
     try {
@@ -63,4 +84,5 @@ function migrate(db: DatabaseSync): void {
       throw err
     }
   }
+  db.exec('PRAGMA foreign_keys = ON')
 }
