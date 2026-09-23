@@ -1,0 +1,39 @@
+# Study Hub
+
+A personal Mac desktop app for studying. It puts the reading (PDF), notes, deliverable and time management side by side, with an AI agent that can use Claude (API) or local models (Gemma via Ollama).
+
+The build plan is in phases 0–6: Foundations → Workspace + PDF → Notes → Models + agent → Tasks & time → Deliverables → MCP. **Read `docs/PLAN.md` at the start of a session.** It has the full plan, the current phase and every design decision made so far. When a phase finishes or a decision is settled, update its Status and Decisions log.
+
+## Working with the user
+
+- **Claude writes most of the code, and the user is learning Claude Code as the project goes.** When you add or change a skill, hook, rule or setting, explain what it does and why in a sentence or two.
+- **Stop for a design checkpoint at the end of each phase,** and before any significant UX or architecture decision. Propose a recommendation instead of picking silently.
+
+## Commands
+
+- `npm run dev` runs the app with hot reload
+- `npm test` runs Vitest (tests live next to source as `*.test.ts`)
+- `npm run typecheck`, `npm run lint`
+- `npm run build:mac` packages the app
+
+## Architecture
+
+Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
+
+- `src/main/` is the Electron main process (Node). It owns the filesystem, SQLite, API keys, model calls, MCP servers and Google Calendar.
+- `src/preload/` is the only bridge between the two. It exposes a typed `window.api` through `contextBridge`.
+- `src/renderer/src/` is the React UI, with one folder per feature: `features/pdf`, `notes`, `agent`, `tasks`, `workspace`.
+- `src/shared/` holds types, IPC channel contracts and pure logic used by both sides (import as `@shared/...`).
+
+## Conventions
+
+- **Renderer code never imports Electron or Node modules.** Everything goes through `window.api`, and each IPC channel is typed in `src/shared/`.
+- **Secrets** (API keys, OAuth tokens) stay in the main process, encrypted with `safeStorage`. They never reach the renderer, logs or git.
+- **Notes are plain `.md` files** in a folder the user chooses, which may be their Obsidian vault. Don't add proprietary syntax. Link back to PDF positions with standard Markdown links.
+- **Pure logic** (pacing maths, model routing, parsing) lives in plain functions with Vitest tests. Components stay thin.
+- Use Tailwind for styling, and give every colour a `dark:` variant.
+
+## Hooks (in `.claude/settings.json`)
+
+- After each Edit or Write, Prettier formats the file (`.claude/hooks/format-file.sh`).
+- When a turn ends, the project is typechecked if any TypeScript changed. Errors are sent back to Claude to fix (`.claude/hooks/typecheck.sh`).
