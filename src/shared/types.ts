@@ -1,20 +1,40 @@
 // Domain types shared by the main process and the renderer.
 
-export interface Settings {
-  /** Absolute path of the notes folder (the Obsidian vault). Null until the user picks one. */
-  notesRoot: string | null
-}
-
 export interface Module {
   id: string
   name: string
-  /** e.g. "Term 3". Null for folders added by hand outside the Term N/ layout. */
-  term: string | null
-  /** Absolute path of the module's folder in the notes vault. */
-  folderPath: string
-  source: 'scanned' | 'manual'
-  /** True when the folder no longer exists on disk. */
+  /** Free-text heading the module is listed under, e.g. "Term 3". Null means ungrouped. */
+  group: string | null
+  /**
+   * Folder the module's notes are written to, e.g. a folder in the Obsidian vault.
+   * Null means the default: ~/Documents/Study Hub/Notes/<Module>/.
+   */
+  notesFolder: string | null
+  /** True when a linked notes folder no longer exists on disk. */
   missing: boolean
+}
+
+export type NewModule = Pick<Module, 'name' | 'group'> & Partial<Pick<Module, 'notesFolder'>>
+export type ModulePatch = Partial<Pick<Module, 'name' | 'group' | 'notesFolder'>>
+
+/** A folder offered in the "Import from folders" checklist. */
+export interface FolderCandidate {
+  name: string
+  /** Path relative to the folder being imported from, with forward slashes. */
+  relPath: string
+  /** 1 for folders directly inside, 2 for folders one level further down. */
+  depth: 1 | 2
+  /** Group to pre-fill: the parent folder's name for depth 2, otherwise null. */
+  suggestedGroup: string | null
+  /** True if a module is already linked to this folder. */
+  imported: boolean
+}
+
+/** One ticked row of the import checklist. */
+export interface FolderImport {
+  relPath: string
+  name: string
+  group: string | null
 }
 
 export interface Reading {

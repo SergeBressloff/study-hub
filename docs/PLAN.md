@@ -119,6 +119,15 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Highlights list:** a toggleable sidebar inside the Reading pane.
 - **Agent pane:** collapses to a thin rail (» / «). Other panes could get the same if space is tight.
 
+**Modules decoupled from the vault (2026-09-23)**. This replaces the "Notes folder" and "Finding modules" decisions above.
+
+- **A module belongs to the app:** a name, an optional free-text **group** (one level, e.g. "Term 3", "Personal"), and an optional linked **notes folder**. Nothing requires "Term N" or a vault.
+- **Adding modules:** "New module…" (type a name), or "Import from folders…". The import lists any folder's subfolders two levels deep as a checklist, pre-fills each group from the parent folder's name, and runs only when asked. Folders already linked show as "already added".
+- **Linking:** imports link each module to its folder by default (notes will be written there and appear in Obsidian). Unticking copies the names only.
+- **Unlinked modules** keep their notes in `~/Documents/Study Hub/Notes/<Module>/` (used from Phase 2).
+- **Deleting a module** deletes its readings, highlights and PDF copies in the Library, after a confirmation. A linked folder is never touched.
+- **The vault safeguards above still apply** to linked folders.
+
 **Git routine (2026-09-23)**
 
 - **Approval:** Claude asks before every commit.

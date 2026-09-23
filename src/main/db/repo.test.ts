@@ -9,12 +9,7 @@ beforeEach(() => {
 })
 
 const addModule = (): repo.StoredModule =>
-  repo.upsertModule(db, {
-    name: 'Public Policy',
-    term: 'Term 3',
-    folderPath: '/vault/Term 3/Public Policy',
-    source: 'scanned'
-  })
+  repo.createModule(db, { name: 'Public Policy', group: 'Term 3' })
 
 describe('settings', () => {
   it('stores and overwrites values', () => {
@@ -26,11 +21,41 @@ describe('settings', () => {
 })
 
 describe('modules', () => {
-  it('upserts by folder path, so rescanning keeps the same id', () => {
-    const first = addModule()
-    const again = addModule()
-    expect(again.id).toBe(first.id)
-    expect(repo.listModules(db)).toHaveLength(1)
+  it('creates, renames, regroups and links a module', () => {
+    const m = repo.createModule(db, { name: ' Law ', group: '' })
+    expect(m).toMatchObject({ name: 'Law', group: null, notesFolder: null })
+    const u = repo.updateModule(db, m.id, {
+      name: 'Public Law',
+      group: 'Term 1',
+      notesFolder: '/v/Law'
+    })
+    expect(u).toMatchObject({ name: 'Public Law', group: 'Term 1', notesFolder: '/v/Law' })
+    expect(repo.updateModule(db, m.id, { notesFolder: null }).notesFolder).toBeNull()
+  })
+
+  it('migrates old vault-folder modules into groups and linked folders', async () => {
+    const { DatabaseSync } = await import('node:sqlite')
+    const old = new DatabaseSync(':memory:')
+    old.exec(`
+      CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE modules (id TEXT PRIMARY KEY, name TEXT NOT NULL, term TEXT,
+        folder_path TEXT NOT NULL UNIQUE, source TEXT NOT NULL);
+      CREATE TABLE readings (id TEXT PRIMARY KEY, module_id TEXT NOT NULL REFERENCES modules(id),
+        title TEXT NOT NULL, library_path TEXT NOT NULL UNIQUE,
+        last_page INTEGER NOT NULL DEFAULT 1, added_at TEXT NOT NULL);
+      CREATE TABLE highlights (id TEXT PRIMARY KEY, reading_id TEXT NOT NULL);
+      INSERT INTO settings VALUES ('notesRoot', '/vault');
+      INSERT INTO modules VALUES ('m1', 'Law', 'Term 1', '/vault/Term 1/Law', 'scanned');
+      INSERT INTO readings VALUES ('r1', 'm1', 'Case', 'Law/Case.pdf', 1, 'now');
+      PRAGMA user_version = 1;
+    `)
+    const { migrateForTest } = await import('./schema')
+    migrateForTest(old)
+    expect(repo.listModules(old)).toEqual([
+      { id: 'm1', name: 'Law', group: 'Term 1', notesFolder: '/vault/Term 1/Law' }
+    ])
+    expect(repo.listReadings(old, 'm1')).toHaveLength(1)
+    expect(repo.getSetting(old, 'notesRoot')).toBeNull()
   })
 })
 

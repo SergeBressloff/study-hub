@@ -14,12 +14,7 @@ describe('importPdfs', () => {
     const libraryDir = join(tmp, 'library')
 
     const db = openDatabase(':memory:')
-    const m = repo.upsertModule(db, {
-      name: 'Public Policy',
-      term: 'Term 3',
-      folderPath: '/vault/Term 3/Public Policy',
-      source: 'scanned'
-    })
+    const m = repo.createModule(db, { name: 'Public Policy', group: 'Term 3' })
 
     const [a] = importPdfs(db, libraryDir, m.id, [source])
     const [b] = importPdfs(db, libraryDir, m.id, [source])

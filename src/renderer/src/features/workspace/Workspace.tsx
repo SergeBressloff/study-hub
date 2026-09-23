@@ -26,7 +26,7 @@ export function Workspace(): React.JSX.Element {
       onLayoutChanged={layout.onLayoutChanged}
     >
       <Panel id="library" defaultSize="16" minSize={180}>
-        <LibraryPane openReadingId={reading?.id ?? null} onOpenReading={setReading} />
+        <LibraryPane openReading={reading} onOpenReading={setReading} />
       </Panel>
       <PaneSeparator />
       <Panel id="reading" defaultSize="44" minSize={320}>

@@ -1,10 +1,10 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import type { DatabaseSync } from 'node:sqlite'
 import type { IpcChannel, IpcContract } from '@shared/ipc'
-import type { Settings } from '@shared/types'
 import * as repo from './db/repo'
 import { importPdfs, readReadingFile } from './library'
-import { addManualModule, scanModules } from './vault'
+import * as modules from './modules'
+import { devPickedFolder } from './devHooks'
 
 type Handlers = {
   [C in IpcChannel]: (
@@ -14,29 +14,32 @@ type Handlers = {
 
 /** Wires every channel in `IpcContract` to its implementation. */
 export function registerIpc(db: DatabaseSync, libraryDir: string): void {
-  const settings = (): Settings => ({ notesRoot: repo.getSetting(db, 'notesRoot') })
   const window = (): BrowserWindow | undefined => BrowserWindow.getFocusedWindow() ?? undefined
 
   const pickFolder = async (title: string): Promise<string | null> => {
-    const opts: Electron.OpenDialogOptions = { title, properties: ['openDirectory'] }
+    const preset = devPickedFolder()
+    if (preset) return preset
+    const opts: Electron.OpenDialogOptions = {
+      title,
+      message: title,
+      properties: ['openDirectory', 'createDirectory']
+    }
     const w = window()
     const res = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts)
     return res.canceled ? null : res.filePaths[0]
   }
 
   const handlers: Handlers = {
-    'settings:get': settings,
-    'settings:chooseNotesRoot': async () => {
-      const folder = await pickFolder('Choose your notes folder (e.g. your Obsidian vault)')
-      if (folder) repo.setSetting(db, 'notesRoot', folder)
-      return settings()
+    'modules:list': () => modules.listModules(db),
+    'modules:create': (input) => ({ ...repo.createModule(db, input), missing: false }),
+    'modules:update': (id, patch) => {
+      repo.updateModule(db, id, patch)
+      return modules.listModules(db).find((m) => m.id === id)!
     },
-
-    'modules:list': () => scanModules(db, settings().notesRoot),
-    'modules:addFolder': async () => {
-      const folder = await pickFolder('Choose a module folder')
-      return folder ? addManualModule(db, folder) : null
-    },
+    'modules:delete': (id) => modules.deleteModule(db, libraryDir, id),
+    'modules:pickFolder': pickFolder,
+    'modules:scanFolder': (root) => modules.scanFolder(db, root),
+    'modules:import': (root, folders, link) => modules.importFolders(db, root, folders, link),
 
     'readings:list': (moduleId) => repo.listReadings(db, moduleId),
     'readings:import': async (moduleId) => {
