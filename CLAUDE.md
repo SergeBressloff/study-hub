@@ -30,11 +30,14 @@ Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 
 ## Conventions
 
-- **Renderer code never imports Electron or Node modules.** Everything goes through `window.api`, and each IPC channel is typed in `src/shared/`.
-- **Secrets** (API keys, OAuth tokens) stay in the main process, encrypted with `safeStorage`. They never reach the renderer, logs or git.
+- **Renderer code never imports Electron or Node modules,** and **secrets never leave the main process.** The detailed rules for each side are in `.claude/rules/` (see below).
 - **Notes are plain `.md` files.** Each module either links to a folder (often in the user's Obsidian vault) or uses `~/Documents/Study Hub/Notes/<Module>/`. Don't add proprietary syntax. Link back to PDF positions with standard Markdown links.
 - **Pure logic** (pacing maths, model routing, parsing) lives in plain functions with Vitest tests. Components stay thin.
-- Use Tailwind for styling, and give every colour a `dark:` variant.
+
+## Path-scoped rules (`.claude/rules/`)
+
+- `main-process.md` (for `src/main/**`) covers filesystem boundaries, note safeguards, secrets, SQL and migrations.
+- `renderer.md` (for `src/renderer/**`) covers no Node imports, feature folders, thin components, Tailwind with `dark:`, and `/check-ui`.
 
 ## Git routine
 
