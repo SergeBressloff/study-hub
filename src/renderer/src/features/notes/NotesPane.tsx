@@ -4,6 +4,7 @@ import { PaneHeader } from '../workspace/PaneHeader'
 import { buttonClass } from '../workspace/styles'
 import { NoteEditor } from './NoteEditor'
 import { useNote, type SaveStatus } from './useNote'
+import { NewNoteDialog } from './NewNoteDialog'
 
 export interface NotesPaneProps {
   reading: Reading | null
@@ -32,6 +33,7 @@ export function NotesPane({ reading }: NotesPaneProps): React.JSX.Element {
   // State is tagged with the reading or module it belongs to, and ignored once that changes.
   const [opened, setOpened] = useState<Opened | null>(null)
   const [listed, setListed] = useState<{ moduleId: string; files: NoteFile[] } | null>(null)
+  const [creating, setCreating] = useState(false)
   const state = opened && opened.readingId === reading?.id ? opened : null
   const files = listed && listed.moduleId === moduleId ? listed.files : null
   const current = state?.current ?? null
@@ -60,8 +62,8 @@ export function NotesPane({ reading }: NotesPaneProps): React.JSX.Element {
     }
   }, [moduleId])
 
-  // If the open note disappears (renamed or deleted in Obsidian), fall back to the reading note,
-  // which is found again by its frontmatter.
+  // If the open note disappears (renamed or deleted in Obsidian), fall back to the reading note.
+  // If that's the one that went, a fresh one is created. The renamed file stays in the list.
   useEffect(() => {
     if (!reading || !current || !files || files.some((f) => f.relPath === current)) return
     openReadingNote(reading.id).then(setOpened)
@@ -95,7 +97,27 @@ export function NotesPane({ reading }: NotesPaneProps): React.JSX.Element {
             </option>
           ))}
         </select>
+        <button
+          onClick={() => setCreating(true)}
+          title="New note in this module"
+          className="rounded px-1.5 text-base leading-5 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+        >
+          +
+        </button>
       </PaneHeader>
+      {creating && (
+        <NewNoteDialog
+          onClose={() => setCreating(false)}
+          onCreate={async (name) => {
+            setCreating(false)
+            const note = await window.api.invoke('notes:create', moduleId, name)
+            // Update the list first, so the new note isn't taken for a missing one.
+            const list = await window.api.invoke('notes:list', moduleId)
+            setListed({ moduleId, files: list })
+            if (state) setOpened({ ...state, current: note.relPath })
+          }}
+        />
+      )}
       {state?.error && <p className="p-4 text-sm text-red-600 dark:text-red-400">{state.error}</p>}
       {current && <OpenNote key={current} moduleId={moduleId} relPath={current} />}
     </div>

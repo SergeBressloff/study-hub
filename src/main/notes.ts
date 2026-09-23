@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -13,7 +12,13 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { NoteContent, NoteFile, NoteWriteResult, Reading } from '@shared/types'
 import { safeName } from '@shared/library'
-import { copyNotePath, parseStudyhubMeta, readingNoteContent, readingNotePath } from '@shared/notes'
+import {
+  copyNotePath,
+  freeNotePath,
+  newNoteContent,
+  readingNotePath,
+  stripStudyhubFrontmatter
+} from '@shared/notes'
 import * as repo from './db/repo'
 
 // Markdown notes on disk. Every path from the renderer is relative to a module's notes folder
@@ -85,8 +90,9 @@ export function saveCopy(dir: string, relPath: string, content: string): NoteCon
 }
 
 /**
- * Opens the reading's note, creating it the first time. If the stored path no longer exists
- * (renamed or moved in Obsidian), finds the note by its `studyhub.reading` frontmatter.
+ * Opens the reading's note, creating it the first time. The note is tracked by its path only:
+ * if it was renamed or moved outside the app, a fresh note is created and the old file is left
+ * alone. Notes made by early versions lose their `studyhub:` frontmatter when opened.
  */
 export function openReadingNote(db: DatabaseSync, dir: string, reading: Reading): NoteContent {
   if (!existsSync(dir)) {
@@ -94,15 +100,25 @@ export function openReadingNote(db: DatabaseSync, dir: string, reading: Reading)
     if (mod?.notesFolder) throw new Error(`The notes folder is missing: ${mod.notesFolder}`)
   }
   const stored = repo.getReadingNotePath(db, reading.id)
-  if (stored && existsSync(join(dir, stored))) return readNote(dir, stored)
-
-  const found = listNotes(dir).find(
-    (n) => parseStudyhubMeta(readFileSync(join(dir, n.relPath), 'utf8'))?.reading === reading.id
-  )
-  const relPath = found?.relPath ?? readingNotePath(reading.title, (p) => existsSync(join(dir, p)))
-  if (!found) writeNote(dir, relPath, readingNoteContent(reading, randomUUID()), null)
+  if (stored && existsSync(join(dir, stored))) {
+    const note = readNote(dir, stored)
+    const cleaned = stripStudyhubFrontmatter(note.content)
+    if (cleaned === note.content) return note
+    const res = writeNote(dir, stored, cleaned, note.mtimeMs)
+    return res.ok ? { relPath: stored, content: cleaned, mtimeMs: res.mtimeMs } : note
+  }
+  const relPath = readingNotePath(reading.title, (p) => existsSync(join(dir, p)))
+  writeNote(dir, relPath, newNoteContent(reading.title), null)
   repo.setReadingNotePath(db, reading.id, relPath)
   return readNote(dir, relPath)
+}
+
+/** Creates a note called `name` at the top of the notes folder, with a free file name. */
+export function createNote(dir: string, name: string): NoteFile {
+  const relPath = freeNotePath('', name, (p) => existsSync(join(dir, p)))
+  const res = writeNote(dir, relPath, newNoteContent(name), null)
+  if (!res.ok) throw new Error(`Could not create ${relPath}`)
+  return { relPath, name: relPath.replace(/\.md$/i, '') }
 }
 
 /**

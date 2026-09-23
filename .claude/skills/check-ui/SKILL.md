@@ -24,6 +24,8 @@ If `$CLAUDE_JOB_DIR` isn't set, save to a temporary folder instead.
   - `manage-modules` imports two folders and opens a module's "⋯" menu.
   - `edit-module` opens the Edit dialog for a linked module.
   - `notes-edit` opens the sample reading's note, types into it and checks the autosave reached the file on disk.
+  - `notes-new` creates a note with "+", types in it and checks it's saved. It also checks the reading note has no Properties pill.
+  - `notes-properties` opens a note with Obsidian-style frontmatter and toggles it with the ›/⌄ marker (the screenshot shows it unfolded).
   - `notes-conflict` types, then changes the note on disk before the autosave runs. The conflict banner should appear and the file on disk must keep the outside edit.
 - `<theme>` is `light`, `dark` or `system`. For visual changes, check both `light` and `dark`: every colour needs a `dark:` variant.
 

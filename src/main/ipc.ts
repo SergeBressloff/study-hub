@@ -90,6 +90,7 @@ export function registerIpc(db: DatabaseSync, { libraryDir, notesRoot }: AppFold
       notes.writeNote(notesDir(moduleId), relPath, content, baseMtimeMs),
     'notes:saveCopy': (moduleId, relPath, content) =>
       notes.saveCopy(notesDir(moduleId), relPath, content),
+    'notes:create': (moduleId, name) => notes.createNote(notesDir(moduleId), name),
     'notes:openForReading': (readingId) => {
       const reading = repo.getReading(db, readingId)
       if (!reading) throw new Error(`No reading with id ${readingId}`)

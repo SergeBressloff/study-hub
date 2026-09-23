@@ -95,9 +95,3 @@ export interface NoteContent {
 
 /** Saving refuses (`conflict`) when the file changed on disk since `baseMtimeMs`. */
 export type NoteWriteResult = { ok: true; mtimeMs: number } | { ok: false; conflict: true }
-
-/** What Study Hub keeps under the `studyhub:` frontmatter key of a note it created. */
-export interface StudyhubMeta {
-  id?: string
-  reading?: string
-}

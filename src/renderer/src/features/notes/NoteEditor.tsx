@@ -3,8 +3,8 @@ import { minimalSetup } from 'codemirror'
 import { EditorView, placeholder } from '@codemirror/view'
 import { markdown } from '@codemirror/lang-markdown'
 import { yamlFrontmatter } from '@codemirror/lang-yaml'
-import { codeFolding, foldEffect, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { frontmatterEnd } from '@shared/notes'
+import { codeFolding, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { foldFrontmatter, frontmatterToggle } from './frontmatterToggle'
 import { tags } from '@lezer/highlight'
 
 export interface NoteEditorProps {
@@ -79,15 +79,15 @@ export function NoteEditor({ doc, version, onChange }: NoteEditorProps): React.J
         layout,
         placeholder('Start writing…'),
         codeFolding({ placeholderDOM: propertiesPill }),
+        frontmatterToggle,
         EditorView.updateListener.of((u) => {
           if (u.docChanged && !applying.current) onChangeRef.current(u.state.doc.toString())
         })
       ]
     })
     view.current = v
-    // Fold the frontmatter out of the way, as Obsidian does. Clicking the pill unfolds it.
-    const end = frontmatterEnd(doc)
-    if (end) v.dispatch({ effects: foldEffect.of({ from: 0, to: end }) })
+    // Fold any frontmatter out of the way, as Obsidian does. The pill or the ›/⌄ marker toggles it.
+    foldFrontmatter(v)
     return () => v.destroy()
     // The editor is created once. Later text arrives through `version`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
