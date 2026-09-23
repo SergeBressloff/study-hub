@@ -10,7 +10,8 @@ Follow these steps every time. The user approves every commit.
 
 ## 1. Be on a work branch
 
-- Never commit directly on `main`. If you're on `main`, create a branch named for the work: `feat/<topic>`, `fix/<topic>`, `refactor/<topic>`, `docs/<topic>` or `chore/<topic>`. Uncommitted changes come along with it.
+- The branch should already exist, because work starts on a new branch (see "Git routine" in `CLAUDE.md`). Check with `git branch --show-current`.
+- If you're on `main` anyway, create the branch now: `feat/<topic>`, `fix/<topic>`, `refactor/<topic>`, `docs/<topic>` or `chore/<topic>`. Uncommitted changes come along with it. Never commit directly on `main`.
 - Use one branch for one piece of work. It can hold several commits.
 
 ## 2. Check it works
