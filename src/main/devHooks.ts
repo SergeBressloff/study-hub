@@ -72,8 +72,11 @@ export function runScreenshotHooks(win: BrowserWindow): void {
     }
     // Screenshot either way: when the script fails, the screen shows why.
     await delay(800)
-    writeFileSync(out, (await win.webContents.capturePage()).toPNG())
-    console.log(`[check-ui] screenshot saved to ${out}`)
+    // A flow may close the window itself (e.g. to test saving on close).
+    if (!win.isDestroyed()) {
+      writeFileSync(out, (await win.webContents.capturePage()).toPNG())
+      console.log(`[check-ui] screenshot saved to ${out}`)
+    }
     app.quit()
   })
 }

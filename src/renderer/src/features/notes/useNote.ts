@@ -16,6 +16,14 @@ export interface NoteApi {
 
 const SAVE_DELAY_MS = 600
 
+/** "Save now" for every open note, so edits typed just before closing the window aren't lost. */
+const openNotes = new Set<() => Promise<void>>()
+
+/** Saves every open note's pending edits straight away. */
+export function saveAllNotes(): Promise<void> {
+  return Promise.all([...openNotes].map((saveNow) => saveNow())).then(() => undefined)
+}
+
 /**
  * Loads one note and saves edits automatically. A change made on disk (e.g. in Obsidian) is
  * loaded straight away if there are no unsaved edits. Otherwise saving stops and the status
@@ -71,9 +79,14 @@ export function useNote(moduleId: string, relPath: string): NoteApi {
   // Load on open. On close, save anything still waiting. (Use one hook instance per note.)
   useEffect(() => {
     enqueue(load)
-    return () => {
+    const saveNow = (): Promise<void> => {
       clearTimeout(timer.current)
-      enqueue(save)
+      return enqueue(save)
+    }
+    openNotes.add(saveNow)
+    return () => {
+      openNotes.delete(saveNow)
+      saveNow()
     }
   }, [load, save, enqueue])
 

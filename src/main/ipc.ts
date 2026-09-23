@@ -5,6 +5,7 @@ import * as repo from './db/repo'
 import { importPdfs, readReadingFile } from './library'
 import * as modules from './modules'
 import * as notes from './notes'
+import { readyToClose } from './closeGuard'
 import { devPickedFolder } from './devHooks'
 
 type Handlers = {
@@ -103,7 +104,9 @@ export function registerIpc(db: DatabaseSync, { libraryDir, notesRoot }: AppFold
             emit('notes:changed', moduleId, relPath)
           )
         : () => {}
-    }
+    },
+
+    'app:readyToClose': readyToClose
   }
 
   for (const [channel, handler] of Object.entries(handlers)) {
