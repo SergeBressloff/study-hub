@@ -77,3 +77,27 @@ export type NewHighlight = Pick<Highlight, 'readingId' | 'kind' | 'page' | 'rect
   Partial<Pick<Highlight, 'comment' | 'color'>>
 
 export type HighlightPatch = Partial<Pick<Highlight, 'comment' | 'color'>>
+
+/** A Markdown file in a module's notes folder. */
+export interface NoteFile {
+  /** Path inside the module's notes folder, with forward slashes, e.g. "Reading notes/Hood 1983.md". */
+  relPath: string
+  /** File name without ".md". */
+  name: string
+}
+
+/** A note's text as loaded from disk, with the modification time used to detect outside edits. */
+export interface NoteContent {
+  relPath: string
+  content: string
+  mtimeMs: number
+}
+
+/** Saving refuses (`conflict`) when the file changed on disk since `baseMtimeMs`. */
+export type NoteWriteResult = { ok: true; mtimeMs: number } | { ok: false; conflict: true }
+
+/** What Study Hub keeps under the `studyhub:` frontmatter key of a note it created. */
+export interface StudyhubMeta {
+  id?: string
+  reading?: string
+}

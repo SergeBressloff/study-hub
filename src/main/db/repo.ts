@@ -148,6 +148,17 @@ export function setLastPage(db: DatabaseSync, readingId: string, page: number): 
   db.prepare('UPDATE readings SET last_page = ? WHERE id = ?').run(page, readingId)
 }
 
+/** The reading's note, relative to its module's notes folder. Null until the note is created. */
+export function getReadingNotePath(db: DatabaseSync, readingId: string): string | null {
+  const row = db.prepare('SELECT note_path FROM readings WHERE id = ?').get(readingId) as
+    Row | undefined
+  return row?.note_path == null ? null : String(row.note_path)
+}
+
+export function setReadingNotePath(db: DatabaseSync, readingId: string, relPath: string): void {
+  db.prepare('UPDATE readings SET note_path = ? WHERE id = ?').run(relPath, readingId)
+}
+
 // ---- Highlights ----
 
 const toHighlight = (r: Row): Highlight => ({

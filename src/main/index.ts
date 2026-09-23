@@ -59,8 +59,12 @@ app.whenReady().then(() => {
     ? legacyLibrary
     : join(app.getPath('documents'), 'Study Hub', 'Library')
   if (libraryDir !== legacyLibrary) moveLibrary(legacyLibrary, libraryDir)
+  // Unlinked modules keep their notes in ~/Documents/Study Hub/Notes/<Module>/.
+  const notesRoot = usesTestProfile()
+    ? join(userData, 'notes')
+    : join(app.getPath('documents'), 'Study Hub', 'Notes')
   const db = openDatabase(join(userData, 'studyhub.db'))
-  registerIpc(db, libraryDir)
+  registerIpc(db, { libraryDir, notesRoot })
   loadFixture(db, libraryDir)
 
   runScreenshotHooks(createWindow())

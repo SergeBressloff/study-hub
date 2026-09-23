@@ -34,7 +34,7 @@ export function Workspace(): React.JSX.Element {
       </Panel>
       <PaneSeparator />
       <Panel id="notes" defaultSize="22" minSize={200}>
-        <NotesPane />
+        <NotesPane reading={reading} />
       </Panel>
       <PaneSeparator />
       <Panel
