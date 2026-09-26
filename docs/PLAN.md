@@ -160,6 +160,14 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Comment marker:** a small speech-bubble icon, in the highlight's colour, marks the end of each highlight that has a comment. Highlights without a comment show no card.
 - **Overview:** "Highlights (n) ▾" in the toolbar opens a floating list of every highlight. Clicking one jumps to it and closes the list. It takes no room while closed.
 
+**Highlight editor redesign (2026-09-26)**. Chosen from three mocked-up directions (A · Note, B · Quote and comment, C · Toolbar for new highlights). A and C were picked.
+
+- **Hover card:** no colour dot, since the highlight underneath already shows the colour.
+- **Selecting text** shows a slim toolbar (`HighlightToolbar.tsx`) with four 14 px colour dots and a "Comment" button. A colour highlights in one click. "Comment" highlights in yellow and opens the editor.
+- **The editor is a note card** (`HighlightEditor.tsx`): a large borderless text area that starts at five lines and grows as you type (about twelve at most), plus one footer row with 14 px colour dots, a trash icon and "Save" (⌘↩ also saves).
+- **Clicking away saves** (only when something changed). Esc discards, so there's no Cancel button.
+- The toolbar, editor and hover card all stay inside the Reading pane, clear of the notes (`keepInside` in `geometry.ts`).
+
 **Git routine (2026-09-23)**
 
 - **Approval:** Claude asks before every commit.

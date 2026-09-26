@@ -1,6 +1,5 @@
 import type { Highlight } from '@shared/types'
-import { HIGHLIGHT_CLASSES } from './colors'
-import type { Box } from './geometry'
+import { keepInside, type Box } from './geometry'
 
 export interface HighlightHoverCardProps {
   highlight: Highlight
@@ -22,7 +21,7 @@ const GAP = 6
 /** A highlight's comment, shown while hovering over it. Below the highlight, or above if there's no room. */
 export function HighlightHoverCard(props: HighlightHoverCardProps): React.JSX.Element {
   const { highlight, box, pane } = props
-  const left = Math.max(8, Math.min(box.left, pane.left + pane.width - WIDTH - 8))
+  const left = keepInside(box.left, WIDTH, pane)
   const below = box.top + box.height + GAP + MAX_HEIGHT <= window.innerHeight - 8
   const place = below
     ? { top: box.top + box.height + GAP }
@@ -37,14 +36,10 @@ export function HighlightHoverCard(props: HighlightHoverCardProps): React.JSX.El
       className="fixed z-40 flex max-h-44 cursor-pointer flex-col rounded-lg border border-neutral-200 bg-white px-3 py-2 shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
       style={{ left, width: WIDTH, ...place }}
     >
-      <div className="flex min-h-0 gap-2 overflow-y-auto">
-        <span
-          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${HIGHLIGHT_CLASSES[highlight.color].swatch}`}
-        />
-        <p className="text-sm whitespace-pre-wrap text-neutral-800 dark:text-neutral-100">
-          {highlight.comment}
-        </p>
-      </div>
+      {/* No colour dot: the highlight under the card already shows its colour. */}
+      <p className="min-h-0 overflow-y-auto text-sm whitespace-pre-wrap text-neutral-800 dark:text-neutral-100">
+        {highlight.comment}
+      </p>
       <p className="mt-1 text-right text-xs text-neutral-400 dark:text-neutral-500">
         Click to edit
       </p>
