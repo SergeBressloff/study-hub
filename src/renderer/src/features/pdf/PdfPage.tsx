@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Page } from 'react-pdf'
 import type { Highlight, PageRect } from '@shared/types'
 import { HIGHLIGHT_CLASSES } from './colors'
-import { dragToPageRect } from './geometry'
+import { dragToPageRect, highlightBounds, hitHighlight, toScreenBox, type Box } from './geometry'
 import { canvasPixelRatio } from './zoom'
 import { useCanvasBackdrop } from './useCanvasBackdrop'
 
@@ -19,6 +19,8 @@ export interface PdfPageProps {
   /** Called when the user finishes dragging out an area. `anchor` is in window coordinates. */
   onArea: (page: number, rect: PageRect, anchor: { x: number; y: number }) => void
   onHighlightClick: (id: string, anchor: { x: number; y: number }) => void
+  /** The pointer is over a highlight with a comment (its box in window coordinates), or over none. */
+  onHover: (hit: { id: string; box: Box } | null) => void
 }
 
 /**
@@ -53,18 +55,35 @@ export function PdfPage(props: PdfPageProps): React.JSX.Element {
 
   const pageBox = (): DOMRect => ref.current!.getBoundingClientRect()
 
+  const commented = highlights.filter((h) => h.comment.trim())
+
+  /** The highlight under the pointer: its comment marker, or a highlight rect it's inside. */
+  const highlightAt = (e: React.MouseEvent, among: Highlight[]): Highlight | undefined => {
+    const markerId = (e.target as Element)
+      .closest('[data-highlight-id]')
+      ?.getAttribute('data-highlight-id')
+    if (markerId) return among.find((h) => h.id === markerId)
+    const box = pageBox()
+    return hitHighlight(
+      among,
+      (e.clientX - box.left) / box.width,
+      (e.clientY - box.top) / box.height
+    )
+  }
+
   // Clicking on a highlight (without selecting text) opens it.
   const handleClick = (e: React.MouseEvent): void => {
     if (areaMode || !window.getSelection()?.isCollapsed) return
-    const box = pageBox()
-    const x = (e.clientX - box.left) / box.width
-    const y = (e.clientY - box.top) / box.height
-    const hit = [...highlights]
-      .reverse()
-      .find((h) =>
-        h.rects.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)
-      )
+    const hit = highlightAt(e, highlights)
     if (hit) props.onHighlightClick(hit.id, { x: e.clientX, y: e.clientY })
+  }
+
+  // Hovering over a commented highlight shows its comment. Not while selecting or drawing.
+  const handleMouseMove = (e: React.MouseEvent): void => {
+    const hit = areaMode || e.buttons ? undefined : highlightAt(e, commented)
+    props.onHover(
+      hit ? { id: hit.id, box: toScreenBox(highlightBounds(hit.rects), pageBox()) } : null
+    )
   }
 
   return (
@@ -74,6 +93,8 @@ export function PdfPage(props: PdfPageProps): React.JSX.Element {
       className="relative mx-auto mb-4 overflow-hidden bg-white shadow-sm ring-1 ring-neutral-200 dark:bg-white dark:ring-neutral-700"
       style={{ width, height }}
       onClick={handleClick}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={() => props.onHover(null)}
     >
       {near && (
         <Page
@@ -113,6 +134,33 @@ export function PdfPage(props: PdfPageProps): React.JSX.Element {
             style={pct(dragRect)}
           />
         )}
+      </div>
+
+      {/* A comment marker at the end of each commented highlight. Outside the blend layer, so it
+          keeps its colour. It's sized in pixels, so it stays the same size at any zoom. */}
+      <div className="pointer-events-none absolute inset-0 z-[3]">
+        {commented.map((h) => {
+          const end = h.rects[h.rects.length - 1]
+          return (
+            <svg
+              key={h.id}
+              data-highlight-id={h.id}
+              viewBox="0 0 16 16"
+              aria-label="Comment"
+              className={`pointer-events-auto absolute h-3.5 w-3.5 cursor-pointer stroke-neutral-700 dark:stroke-neutral-700 ${HIGHLIGHT_CLASSES[h.color].marker}`}
+              style={{
+                left: `min(calc(${(end.x + end.width) * 100}% + 2px), calc(100% - 16px))`,
+                top: `max(0px, calc(${end.y * 100}% - 7px))`
+              }}
+            >
+              <path
+                strokeWidth={1.25}
+                strokeLinejoin="round"
+                d="M2.5 3.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7.5L4.5 14v-3h-1a1 1 0 0 1-1-1z"
+              />
+            </svg>
+          )
+        })}
       </div>
 
       {areaMode && (

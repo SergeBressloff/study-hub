@@ -18,7 +18,8 @@ If `$CLAUDE_JOB_DIR` isn't set, save to a temporary folder instead.
 
 - `<flow>` (optional) is a script in `scripts/check-ui/flows/` (without `.js`) or a path to one. Leave it out to screenshot the start screen.
   - `open-reading` opens the sample PDF.
-  - `highlight` makes a text highlight and an area highlight, then opens the edit popover.
+  - `highlight` makes a text highlight and an area highlight, jumps back to the first from the toolbar's "Highlights ▾" list, then opens the edit popover.
+  - `highlight-hover` makes a commented and a plain highlight, then checks the hover card: its delay, no card for the plain one, staying open while the mouse is in it, hiding on scroll, the comment marker and click-to-edit. The screenshot shows the card.
   - `pinch-zoom` pinches in over a word, then out to 50 % (synthetic ctrl+wheel events, as a trackpad sends). It samples every frame and fails if the spot under the pointer drifts while pinching or if anything moves when the pages redraw sharp. A real trackpad still needs a manual check in `npm run dev`.
   - `multiline-highlight` collapses the agent pane and highlights across several lines of justified text.
   - `import-modules` opens "Import from folders" and ticks two folders (screenshot shows the checklist).

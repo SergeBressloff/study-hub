@@ -117,7 +117,7 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **pdf.js legacy build:** pdf.js 6 uses JavaScript newer than Electron 39's Chromium, so the `pdfjs-dist` import is aliased to its legacy (polyfilled) build in `electron.vite.config.ts`. This can be removed once Electron catches up.
 - **App data location:** the database is in `~/Library/Application Support/study-hub/studyhub.db`. Imported PDFs are in a visible `~/Documents/Study Hub/Library/<Module>/` (confirmed at the checkpoint), and an old library folder is moved there on launch.
 - **Pane layout** is saved in the renderer's localStorage (a per-machine preference, not data).
-- **Highlights list:** a toggleable sidebar inside the Reading pane.
+- ~~**Highlights list:** a toggleable sidebar inside the Reading pane.~~ Replaced on 2026-09-26 by hover cards and a toolbar list (see "Reading pane rework").
 - **Agent pane:** collapses to a thin rail (» / «). Other panes could get the same if space is tight.
 
 **Modules decoupled from the vault (2026-09-23)**. This replaces the "Notes folder" and "Finding modules" decisions above.
@@ -156,6 +156,9 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Pinch-to-zoom:** a trackpad pinch zooms around the spot under your fingers, from 50 % to 400 % of fit-width. The −/+ buttons step between presets around the middle of the view, and clicking the % resets to fit width.
 - **Completely smooth (reworked after testing):** the first version scaled the pages with CSS while pinching, then re-laid them out when you let go. Page gaps and padding scaled in the preview but not in the real layout, so the view jumped at the redraw. Now every frame of a pinch lays the pages out at their true size, and each page stretches its old drawing until you let go (`usePinchZoom.ts`, `useCanvasBackdrop.ts`). The redraw then only sharpens the pixels and never changes the layout. The `pinch-zoom` check measures 0 px of movement through the redraw.
 - **Memory:** very large zoomed pages get a lower canvas pixel ratio (the pdf.js limit of 2²⁵ pixels).
+- **No highlights sidebar:** it took 256 px from every page. A highlight's comment now shows in a card when you hover over the highlight, after about 150 ms. You can move the mouse into the card, and clicking it (or the highlight) opens the editor. The card stays inside the Reading pane and hides on scroll or zoom.
+- **Comment marker:** a small speech-bubble icon, in the highlight's colour, marks the end of each highlight that has a comment. Highlights without a comment show no card.
+- **Overview:** "Highlights (n) ▾" in the toolbar opens a floating list of every highlight. Clicking one jumps to it and closes the list. It takes no room while closed.
 
 **Git routine (2026-09-23)**
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { dragToPageRect, selectionToPageRects, toPageRect } from './geometry'
+import {
+  dragToPageRect,
+  highlightBounds,
+  hitHighlight,
+  selectionToPageRects,
+  toPageRect,
+  toScreenBox
+} from './geometry'
 
 const page = { left: 100, top: 50, width: 1000, height: 2000 }
 
@@ -82,5 +89,51 @@ describe('selectionToPageRects on real text layers', () => {
       page
     )
     expect(rects).toHaveLength(1)
+  })
+})
+
+describe('hitHighlight', () => {
+  const lines = {
+    id: 'a',
+    rects: [
+      { x: 0.1, y: 0.1, width: 0.5, height: 0.02 },
+      { x: 0.1, y: 0.12, width: 0.3, height: 0.02 }
+    ]
+  }
+  const box = { id: 'b', rects: [{ x: 0.2, y: 0.05, width: 0.2, height: 0.2 }] }
+
+  it('finds the highlight under the point, on any of its lines', () => {
+    expect(hitHighlight([lines], 0.5, 0.11)?.id).toBe('a')
+    expect(hitHighlight([lines], 0.35, 0.13)?.id).toBe('a')
+  })
+  it('misses the gap after a short last line', () => {
+    expect(hitHighlight([lines], 0.5, 0.13)).toBeUndefined()
+  })
+  it('prefers the latest highlight where two overlap', () => {
+    expect(hitHighlight([lines, box], 0.3, 0.11)?.id).toBe('b')
+  })
+})
+
+describe('highlightBounds', () => {
+  it('spans every line of a highlight', () => {
+    const b = highlightBounds([
+      { x: 0.3, y: 0.1, width: 0.5, height: 0.02 },
+      { x: 0.1, y: 0.12, width: 0.3, height: 0.02 }
+    ])
+    expect(b.x).toBeCloseTo(0.1)
+    expect(b.y).toBeCloseTo(0.1)
+    expect(b.width).toBeCloseTo(0.7)
+    expect(b.height).toBeCloseTo(0.04)
+  })
+})
+
+describe('toScreenBox', () => {
+  it('undoes toPageRect', () => {
+    const box = { left: 200, top: 250, width: 500, height: 100 }
+    const back = toScreenBox(toPageRect(box, page)!, page)
+    expect(back.left).toBeCloseTo(200)
+    expect(back.top).toBeCloseTo(250)
+    expect(back.width).toBeCloseTo(500)
+    expect(back.height).toBeCloseTo(100)
   })
 })
