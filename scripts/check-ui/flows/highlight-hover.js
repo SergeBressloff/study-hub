@@ -55,6 +55,9 @@
     await until(() => document.querySelector('[role="toolbar"] button[aria-label="green"]'))
   ).click()
   await sleep(300)
+  // The toolbar stays open after a colour: click away to close it.
+  document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  await until(() => !document.querySelector('[role="toolbar"]'))
   getSelection().removeAllRanges()
 
   const markers = page.querySelectorAll('[data-highlight-id]')

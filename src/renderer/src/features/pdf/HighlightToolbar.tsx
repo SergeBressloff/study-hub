@@ -8,9 +8,11 @@ export interface HighlightToolbarProps {
   anchor: { x: number; y: number }
   /** The Reading pane's box: the toolbar stays inside it, clear of the notes. */
   within: Box
-  /** Highlights the selection in this colour. */
+  /** The colour picked so far, once the selection is highlighted. */
+  color: HighlightColor | null
+  /** Highlights the selection in this colour, or recolours it once it's highlighted. */
   onPick: (color: HighlightColor) => void
-  /** Highlights the selection and opens the editor to write a comment. */
+  /** Opens the editor to write a comment (highlighting the selection first if needed). */
   onComment: () => void
   onClose: () => void
 }
@@ -18,7 +20,10 @@ export interface HighlightToolbarProps {
 /** Its width (four dots, a divider and Comment), to keep it inside the pane. */
 const WIDTH = 240
 
-/** Shown after selecting text: one click on a colour highlights it, or Comment to write a note. */
+/**
+ * Shown after selecting text: one click on a colour highlights it, or Comment to write a note.
+ * It stays open after a colour, to change it or add a comment, until you click away or press Esc.
+ */
 export function HighlightToolbar(props: HighlightToolbarProps): React.JSX.Element {
   const { onClose } = props
   const ref = useRef<HTMLDivElement>(null)
@@ -50,7 +55,13 @@ export function HighlightToolbar(props: HighlightToolbarProps): React.JSX.Elemen
       style={{ left, top }}
     >
       {HIGHLIGHT_COLORS.map((c) => (
-        <ColorDot key={c} color={c} box="h-7 w-7" onClick={() => props.onPick(c)} />
+        <ColorDot
+          key={c}
+          color={c}
+          box="h-7 w-7"
+          selected={c === props.color}
+          onClick={() => props.onPick(c)}
+        />
       ))}
       <span className="mx-1 h-4 w-px bg-neutral-200 dark:bg-neutral-700" />
       <button

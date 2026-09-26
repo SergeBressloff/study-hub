@@ -41,6 +41,8 @@ interface Pending {
   anchor: { x: number; y: number }
   /** The Reading pane's box when it started, which the toolbar stays inside. */
   pane: Box
+  /** Set once a colour is picked: the highlight made from it. The toolbar stays open. */
+  made?: { id: string; color: HighlightColor }
 }
 
 function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
@@ -63,6 +65,13 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   const hoverCard = useHoverCard()
   // Comments pinned open. Not saved: pins are a working state, so a reopened reading starts clear.
   const [pinnedIds, setPinnedIds] = useState<string[]>([])
+  // A colour picked in the editor but not saved yet, shown on the page straight away.
+  const [previewColor, setPreviewColor] = useState<{
+    id: string
+    color: HighlightColor
+  } | null>(null)
+  // True while the toolbar's first colour is being saved, so a quick second click can't make two.
+  const creating = useRef(false)
   const restored = useRef(false)
 
   useEffect(() => {
@@ -160,15 +169,28 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
     })
   }
 
-  /** Turns the selection (or drawn area) into a highlight. */
-  const highlightPending = async (color: HighlightColor): Promise<Highlight | undefined> => {
-    if (!pending) return
+  /**
+   * Turns the selection (or drawn area) into a highlight, or recolours it if that's done. The
+   * toolbar stays open, so the colour can still change or a comment be added. Returns its id.
+   */
+  const highlightPending = async (color: HighlightColor): Promise<string | undefined> => {
+    if (!pending || creating.current) return
+    if (pending.made) {
+      if (pending.made.color !== color) void update(pending.made.id, { color })
+      setPending({ ...pending, made: { id: pending.made.id, color } })
+      return pending.made.id
+    }
     const { kind, page, rects, text } = pending
-    const h = await create({ readingId: reading.id, kind, page, rects, text, color })
-    window.getSelection()?.removeAllRanges()
-    setPending(null)
-    setAreaMode(false)
-    return h
+    creating.current = true
+    try {
+      const h = await create({ readingId: reading.id, kind, page, rects, text, color })
+      window.getSelection()?.removeAllRanges()
+      setAreaMode(false)
+      setPending((p) => p && { ...p, made: { id: h.id, color } })
+      return h.id
+    } finally {
+      creating.current = false
+    }
   }
 
   const activeHighlight = active ? highlights.find((h) => h.id === active.id) : undefined
@@ -191,6 +213,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
     if (!pane) return
     hoverCard.hide()
     setPending(null)
+    setPreviewColor(null)
     setActive({ id, anchor, pane })
   }
 
@@ -208,11 +231,16 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
     setActive(null)
   }
 
+  // Only the highlight open in the editor shows a previewed colour. Closing it drops the preview.
+  const preview = previewColor && previewColor.id === active?.id ? previewColor : null
   const highlightsByPage = useMemo(() => {
     const map = new Map<number, Highlight[]>()
-    for (const h of highlights) map.set(h.page, [...(map.get(h.page) ?? []), h])
+    for (const x of highlights) {
+      const h = preview && x.id === preview.id ? { ...x, color: preview.color } : x
+      map.set(h.page, [...(map.get(h.page) ?? []), h])
+    }
     return map
-  }, [highlights])
+  }, [highlights, preview])
 
   const button =
     'rounded px-2 py-1 text-sm text-neutral-700 hover:bg-neutral-200 disabled:opacity-40 dark:text-neutral-300 dark:hover:bg-neutral-700'
@@ -345,10 +373,11 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
         <HighlightToolbar
           anchor={pending.anchor}
           within={pending.pane}
+          color={pending.made?.color ?? null}
           onPick={highlightPending}
           onComment={async () => {
-            const h = await highlightPending('yellow')
-            if (h) openEditor(h.id, pending.anchor)
+            const id = pending.made?.id ?? (await highlightPending('yellow'))
+            if (id) openEditor(id, pending.anchor)
           }}
           onClose={() => setPending(null)}
         />
@@ -365,6 +394,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
             setActive(null)
             void update(active.id, { color, comment })
           }}
+          onPreviewColor={(color) => setPreviewColor({ id: active.id, color })}
           onDelete={() => {
             setActive(null)
             void remove(active.id)

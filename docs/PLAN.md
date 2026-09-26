@@ -190,3 +190,9 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Several can be pinned at once.** Hovering over a pinned highlight doesn't open a second card. Clicking a pinned card opens the editor, and the card steps aside while it's open.
 - **Pins are a working state, not data:** they aren't saved, so a reopened reading starts clear. Esc doesn't close them, because Esc in the notes shouldn't reach the PDF.
 - **Possible later:** if a pinned highlight scrolling out of view gets in the way, dock the card at the pane's edge (option B).
+
+**Highlight colours (2026-09-26)**, before Phase 3, after testing.
+
+- **The new-highlight toolbar stays open after a colour,** with that dot marked, until you click away or press Esc. Another colour recolours the same highlight, and "Comment" opens the editor on it, so there's no need to reselect the text to add a comment.
+- **In the editor, a colour shows on the page as soon as it's picked.** Clicking away saves it (as it does the comment). Esc puts the old colour back.
+- Highlight updates now show at once, before the database answers (`useHighlights.update`), so a saved colour doesn't flash back.

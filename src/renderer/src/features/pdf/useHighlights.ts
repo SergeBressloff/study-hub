@@ -29,6 +29,8 @@ export function useHighlights(readingId: string): HighlightsApi {
   }, [])
 
   const update = useCallback(async (id: string, patch: HighlightPatch) => {
+    // Show the change at once, so a new colour doesn't flash back while it saves.
+    setHighlights((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x)))
     const h = await window.api.invoke('highlights:update', id, patch)
     setHighlights((list) => list.map((x) => (x.id === id ? h : x)))
   }, [])

@@ -24,6 +24,9 @@
     await until(() => document.querySelector('[role="toolbar"] button[aria-label="yellow"]'))
   ).click()
   await sleep(300)
+  // The toolbar stays open after a colour: click away to close it.
+  document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  await until(() => !document.querySelector('[role="toolbar"]'))
 
   byText('button', 'Area').click()
   const p2 = document.querySelector('[data-page="2"]')
