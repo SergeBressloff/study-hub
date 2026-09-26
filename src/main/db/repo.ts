@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import type { ChatMessage, ChatSummary } from '@shared/chat'
 import type {
   Highlight,
   HighlightColor,
@@ -41,7 +42,8 @@ const toModule = (r: Row): StoredModule => ({
   id: String(r.id),
   name: String(r.name),
   group: r.group_name == null ? null : String(r.group_name),
-  notesFolder: r.notes_folder == null ? null : String(r.notes_folder)
+  notesFolder: r.notes_folder == null ? null : String(r.notes_folder),
+  localOnly: Number(r.local_only) === 1
 })
 
 export function listModules(db: DatabaseSync): StoredModule[] {
@@ -58,14 +60,12 @@ export function createModule(db: DatabaseSync, input: NewModule): StoredModule {
     id: randomUUID(),
     name: input.name.trim(),
     group: input.group?.trim() || null,
-    notesFolder: input.notesFolder ?? null
+    notesFolder: input.notesFolder ?? null,
+    localOnly: input.localOnly ?? false
   }
-  db.prepare('INSERT INTO modules (id, name, group_name, notes_folder) VALUES (?, ?, ?, ?)').run(
-    m.id,
-    m.name,
-    m.group,
-    m.notesFolder
-  )
+  db.prepare(
+    'INSERT INTO modules (id, name, group_name, notes_folder, local_only) VALUES (?, ?, ?, ?, ?)'
+  ).run(m.id, m.name, m.group, m.notesFolder, m.localOnly ? 1 : 0)
   return m
 }
 
@@ -79,6 +79,8 @@ export function updateModule(db: DatabaseSync, id: string, patch: ModulePatch): 
     )
   if (patch.notesFolder !== undefined)
     db.prepare('UPDATE modules SET notes_folder = ? WHERE id = ?').run(patch.notesFolder, id)
+  if (patch.localOnly !== undefined)
+    db.prepare('UPDATE modules SET local_only = ? WHERE id = ?').run(patch.localOnly ? 1 : 0, id)
   const m = getModule(db, id)
   if (!m) throw new Error(`No module with id ${id}`)
   return m
@@ -221,6 +223,102 @@ export function updateHighlight(db: DatabaseSync, id: string, patch: HighlightPa
 
 export function deleteHighlight(db: DatabaseSync, id: string): void {
   db.prepare('DELETE FROM highlights WHERE id = ?').run(id)
+}
+
+// ---- Chats ----
+
+const toChat = (r: Row): ChatSummary => ({
+  id: String(r.id),
+  readingId: String(r.reading_id),
+  title: String(r.title),
+  updatedAt: String(r.updated_at)
+})
+
+/** A reading's chats, most recently used first. */
+export function listChats(db: DatabaseSync, readingId: string): ChatSummary[] {
+  return (
+    db
+      .prepare('SELECT * FROM chats WHERE reading_id = ? ORDER BY updated_at DESC, rowid DESC')
+      .all(readingId) as Row[]
+  ).map(toChat)
+}
+
+export function getChat(db: DatabaseSync, id: string): ChatSummary | null {
+  const row = db.prepare('SELECT * FROM chats WHERE id = ?').get(id) as Row | undefined
+  return row ? toChat(row) : null
+}
+
+export function createChat(db: DatabaseSync, readingId: string, title: string): ChatSummary {
+  const at = now()
+  const chat: ChatSummary = { id: randomUUID(), readingId, title, updatedAt: at }
+  db.prepare(
+    'INSERT INTO chats (id, reading_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+  ).run(chat.id, readingId, title, at, at)
+  return chat
+}
+
+/** Deletes a chat and its messages. */
+export function deleteChat(db: DatabaseSync, id: string): void {
+  db.prepare('DELETE FROM chats WHERE id = ?').run(id)
+}
+
+/**
+ * A message as stored. `raw` is Claude's own content blocks for an answer, as JSON. It's sent
+ * back to the same model on the next turn and never leaves the main process.
+ */
+export type StoredMessage = ChatMessage & { raw: string | null }
+
+const toMessage = (r: Row): StoredMessage => ({
+  id: String(r.id),
+  chatId: String(r.chat_id),
+  role: r.role as ChatMessage['role'],
+  text: String(r.text),
+  provider: r.provider == null ? null : (String(r.provider) as ChatMessage['provider']),
+  model: r.model == null ? null : String(r.model),
+  usage: r.usage == null ? null : JSON.parse(String(r.usage)),
+  status: r.status as ChatMessage['status'],
+  error: r.error == null ? null : String(r.error),
+  createdAt: String(r.created_at),
+  raw: r.raw == null ? null : String(r.raw)
+})
+
+/** The message as the UI sees it: without Claude's raw blocks. */
+export function forUi(m: StoredMessage): ChatMessage {
+  const { raw, ...message } = m
+  return message
+}
+
+/** A chat's messages, oldest first. */
+export function listMessages(db: DatabaseSync, chatId: string): StoredMessage[] {
+  return (
+    db.prepare('SELECT * FROM chat_messages WHERE chat_id = ? ORDER BY rowid').all(chatId) as Row[]
+  ).map(toMessage)
+}
+
+/** Adds a message and marks its chat as just used. */
+export function addMessage(
+  db: DatabaseSync,
+  m: Omit<StoredMessage, 'id' | 'createdAt'> & { id?: string }
+): StoredMessage {
+  const msg: StoredMessage = { ...m, id: m.id ?? randomUUID(), createdAt: now() }
+  db.prepare(
+    `INSERT INTO chat_messages (id, chat_id, role, text, provider, model, usage, raw, status, error, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    msg.id,
+    msg.chatId,
+    msg.role,
+    msg.text,
+    msg.provider,
+    msg.model,
+    msg.usage ? JSON.stringify(msg.usage) : null,
+    msg.raw,
+    msg.status,
+    msg.error,
+    msg.createdAt
+  )
+  db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(msg.createdAt, msg.chatId)
+  return msg
 }
 
 const now = (): string => new Date().toISOString()

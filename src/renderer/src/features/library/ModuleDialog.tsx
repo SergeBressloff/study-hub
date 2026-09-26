@@ -8,7 +8,12 @@ export interface ModuleDialogProps {
   module?: Module
   /** Existing group names, offered as suggestions. */
   groups: string[]
-  onSave: (values: { name: string; group: string | null; notesFolder: string | null }) => void
+  onSave: (values: {
+    name: string
+    group: string | null
+    notesFolder: string | null
+    localOnly: boolean
+  }) => void
   onClose: () => void
 }
 
@@ -22,6 +27,7 @@ export function ModuleDialog({
   const [name, setName] = useState(module?.name ?? '')
   const [group, setGroup] = useState(module?.group ?? '')
   const [notesFolder, setNotesFolder] = useState(module?.notesFolder ?? null)
+  const [localOnly, setLocalOnly] = useState(module?.localOnly ?? false)
 
   const chooseFolder = async (): Promise<void> => {
     const folder = await window.api.invoke(
@@ -32,7 +38,8 @@ export function ModuleDialog({
   }
 
   const save = (): void => {
-    if (name.trim()) onSave({ name: name.trim(), group: group.trim() || null, notesFolder })
+    if (name.trim())
+      onSave({ name: name.trim(), group: group.trim() || null, notesFolder, localOnly })
   }
 
   return (
@@ -115,6 +122,20 @@ export function ModuleDialog({
             )}
           </div>
         </div>
+        <label className="flex items-start gap-2 pt-1">
+          <input
+            type="checkbox"
+            checked={localOnly}
+            onChange={(e) => setLocalOnly(e.target.checked)}
+            className="mt-0.5 accent-neutral-900 dark:accent-neutral-100"
+          />
+          <span>
+            Local models only
+            <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+              This module’s readings and notes are never sent to Claude.
+            </span>
+          </span>
+        </label>
       </form>
     </Modal>
   )

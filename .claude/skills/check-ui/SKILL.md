@@ -34,6 +34,9 @@ If `$CLAUDE_JOB_DIR` isn't set, save to a temporary folder instead.
   - `notes-live-preview` types headings and bold/italic/strike/code, checks their marks are hidden away from the cursor and come back on the cursor's line, and that the file on disk keeps them.
   - `notes-conflict` types, then changes the note on disk before the autosave runs. The conflict banner should appear and the file on disk must keep the outside edit.
   - `settings` opens Settings with ⌘, and saves a wrong Claude key. Anthropic must reject it (this needs the internet), the dialog must say why and the key must not be saved. It then reopens Settings from the Library pane's button. The screenshot shows the error and the Ollama status.
+  - `agent-chat` (run with `STUDYHUB_FAKE_AGENT=1`) asks a question and waits for the streamed answer (thinking, Markdown with a table, the usage line), then asks again and presses Stop halfway. The partial answer must be kept and marked "Stopped.", both answers must be saved in one chat, and Claude's raw blocks must not reach the UI.
+  - `local-only` (run with `STUDYHUB_FAKE_AGENT=1`) ticks "Local models only" for Public Policy, then checks the Library's "local" badge, that Claude can't be chosen in the agent pane and that the question goes to the local model.
+- **Agent flows never call a real model.** Prefix them with `STUDYHUB_FAKE_AGENT=1`: the agent then streams a canned Markdown answer and reports a Claude key and `gemma4:26b` as set up, so checks need no key, no Ollama and cost nothing, e.g. `STUDYHUB_FAKE_AGENT=1 scripts/check-ui/run.sh "$out" agent-chat light`.
 - `<theme>` is `light`, `dark` or `system`. For visual changes, check both `light` and `dark`: every colour needs a `dark:` variant.
 
 Then **Read the PNG** and look at it. The terminal output shows the flow's return value, any `[page error]` or `[page warning]` lines from the renderer, and the work folder.

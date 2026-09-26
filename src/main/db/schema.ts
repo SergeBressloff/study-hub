@@ -59,6 +59,34 @@ const MIGRATIONS: string[] = [
   // 3: each reading remembers its note, as a path inside the module's notes folder.
   `
   ALTER TABLE readings ADD COLUMN note_path TEXT;
+  `,
+  // 4: agent chats, saved per reading, and local-only modules that never go to Claude.
+  `
+  ALTER TABLE modules ADD COLUMN local_only INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE chats (
+    id         TEXT PRIMARY KEY,
+    reading_id TEXT NOT NULL REFERENCES readings(id) ON DELETE CASCADE,
+    title      TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX chats_by_reading ON chats(reading_id, updated_at);
+
+  CREATE TABLE chat_messages (
+    id         TEXT PRIMARY KEY,
+    chat_id    TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    role       TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    text       TEXT NOT NULL,
+    provider   TEXT,
+    model      TEXT,
+    usage      TEXT,
+    raw        TEXT,
+    status     TEXT NOT NULL DEFAULT 'done' CHECK (status IN ('done', 'stopped', 'error')),
+    error      TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX chat_messages_by_chat ON chat_messages(chat_id);
   `
 ]
 

@@ -167,6 +167,14 @@ export function LibraryPane({
                     </span>
                     <span className="truncate">{m.name}</span>
                     {m.missing && <span className="text-amber-600 dark:text-amber-400">⚠</span>}
+                    {m.localOnly && (
+                      <span
+                        title="Local models only: never sent to Claude"
+                        className="shrink-0 rounded bg-neutral-200 px-1 text-[10px] leading-4 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300"
+                      >
+                        local
+                      </span>
+                    )}
                   </button>
                   <button
                     title="Module options"

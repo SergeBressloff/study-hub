@@ -214,3 +214,13 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Per-task model switch:** tasks arrive in Phase 4, so for now each action (summarise, check notes, quiz) has its own default model in Settings.
 - **Slices, one branch each:** `feat/model-settings` (Settings, key, Ollama detection) → `feat/agent-chat` (adapters, router, streaming, chat UI) → `feat/agent-context` (PDF, highlights and note in context, citations) → `feat/agent-actions` (summarise, check notes, quiz, insert into note) → learning (`/add-agent-tool` skill, prompt-review subagent). There's a design checkpoint after `feat/agent-chat`.
 - **Setup for the user:** an Anthropic Console API key, and Ollama installed with a Gemma model pulled.
+
+**Agent chat checkpoint (2026-09-26)**. Tried with Claude and Gemma. All confirmed.
+
+- **Local model:** `gemma4:26b` (Gemma 4 26B-A4B, about 18 GB) through Ollama, with a 32k context. It can use tools, see images and think.
+- **Gemma thinks before answering** (Ollama's default). Answers are better but slower, since a short answer took about 12 s, mostly thinking. The actions slice will choose per action: on for quizzes and checking notes, maybe off for quick questions.
+- **The Claude ⇄ Local switch is remembered per Mac** (localStorage), not per chat. Each answer's usage line says which model wrote it.
+- **Chats are listed in a dropdown** at the top of the Agent tab, to fit the narrow pane. A proper list can come later.
+- **System prompt tone:** British English, aimed at helping the student understand rather than handing over answers. The prompt-review subagent will review it.
+- **What the agent sees so far:** only the reading's title and module name, plus the chat. The PDF, highlights and note arrive in `feat/agent-context`.
+- **Checks never call a real model:** `/check-ui` agent flows run with `STUDYHUB_FAKE_AGENT=1` (a canned, streamed answer).

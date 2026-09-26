@@ -76,6 +76,7 @@ export function Workspace(): React.JSX.Element {
           onResize={() => setAgentCollapsed(agentRef.current?.isCollapsed() ?? false)}
         >
           <AgentPane
+            reading={reading}
             collapsed={agentCollapsed}
             onToggle={() =>
               agentRef.current?.isCollapsed()

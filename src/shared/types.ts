@@ -10,12 +10,15 @@ export interface Module {
    * Null means the default: ~/Documents/Study Hub/Notes/<Module>/.
    */
   notesFolder: string | null
+  /** Its readings and notes are only ever sent to local models, never to Claude. */
+  localOnly: boolean
   /** True when a linked notes folder no longer exists on disk. */
   missing: boolean
 }
 
-export type NewModule = Pick<Module, 'name' | 'group'> & Partial<Pick<Module, 'notesFolder'>>
-export type ModulePatch = Partial<Pick<Module, 'name' | 'group' | 'notesFolder'>>
+export type NewModule = Pick<Module, 'name' | 'group'> &
+  Partial<Pick<Module, 'notesFolder' | 'localOnly'>>
+export type ModulePatch = Partial<Pick<Module, 'name' | 'group' | 'notesFolder' | 'localOnly'>>
 
 /** A folder offered in the "Import from folders" checklist. */
 export interface FolderCandidate {
