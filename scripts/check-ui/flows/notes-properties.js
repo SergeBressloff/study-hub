@@ -2,7 +2,7 @@
 // marker next to line 1 shows and hides it again. The screenshot shows it unfolded.
 ;(async () => {
   await openReading('Public Policy', 'Hood 1983')
-  await until(() => document.querySelector('.cm-content')?.textContent.includes('# Hood 1983'))
+  await until(() => document.querySelector('.cm-content')?.textContent.includes('Hood 1983'))
   const moduleId = (await window.api.invoke('modules:list')).find(
     (m) => m.name === 'Public Policy'
   ).id
@@ -23,7 +23,7 @@
   select.dispatchEvent(new Event('change', { bubbles: true }))
 
   const content = await until(() =>
-    [...document.querySelectorAll('.cm-content')].find((e) => e.textContent.includes('# Tagged'))
+    [...document.querySelectorAll('.cm-content')].find((e) => e.textContent.includes('Tagged'))
   )
   await until(() => byText('.cm-content button', 'Properties'))
   const marker = () => document.querySelector('.cm-frontmatter-gutter span')

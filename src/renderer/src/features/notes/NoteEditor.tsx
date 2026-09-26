@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { minimalSetup } from 'codemirror'
 import { EditorView, placeholder } from '@codemirror/view'
-import { markdown } from '@codemirror/lang-markdown'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { yamlFrontmatter } from '@codemirror/lang-yaml'
 import { codeFolding, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { foldFrontmatter, frontmatterToggle } from './frontmatterToggle'
+import { livePreview } from './livePreview'
 import { tags } from '@lezer/highlight'
 
 export interface NoteEditorProps {
@@ -74,8 +75,10 @@ export function NoteEditor({ doc, version, onChange }: NoteEditorProps): React.J
       extensions: [
         minimalSetup,
         EditorView.lineWrapping,
-        yamlFrontmatter({ content: markdown() }),
+        // GitHub-flavoured Markdown (strikethrough, tables, task lists), as Obsidian uses.
+        yamlFrontmatter({ content: markdown({ base: markdownLanguage }) }),
         syntaxHighlighting(markdownStyle),
+        livePreview,
         layout,
         placeholder('Start writing…'),
         codeFolding({ placeholderDOM: propertiesPill }),

@@ -176,3 +176,9 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Pre-commit hook:** `.githooks/pre-commit` runs typecheck, lint and tests.
 - **Backup:** a private GitHub repo, with `main` pushed after each merge.
 - **The routine** is written up in the `/commit` skill.
+
+**Notes Live Preview (2026-09-26)**, before Phase 3.
+
+- **Marks hide away from the cursor,** as in Obsidian's Live Preview: `#` on headings and the `**`, `*`, `~~` and backticks around inline styles. They come back on the line the cursor (or a selection) is on, so they can be edited, but only while the notes editor has focus. Otherwise every mark is hidden. It's display only: the `.md` file keeps every mark (`livePreview.ts`, `livePreviewMarks.ts`).
+- **Not hidden (yet):** links, list bullets, quote `>` and code fences still show their Markdown.
+- **The editor parses GitHub-flavoured Markdown** (as Obsidian does), so `~~strikethrough~~`, tables and task lists are recognised.

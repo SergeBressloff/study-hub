@@ -3,7 +3,7 @@
 ;(async () => {
   await openReading('Public Policy', 'Hood 1983')
   const editor = await until(() => document.querySelector('.cm-content'))
-  await until(() => editor.textContent.includes('# Hood 1983'))
+  await until(() => editor.textContent.includes('Hood 1983'))
   const moduleId = (await window.api.invoke('modules:list')).find(
     (m) => m.name === 'Public Policy'
   ).id
