@@ -3,7 +3,7 @@
 ;(async () => {
   await openReading('Public Policy', 'Hood 1983')
   const editor = await until(() => document.querySelector('.cm-content'))
-  await until(() => editor.textContent.includes('# Hood 1983'))
+  await until(() => editor.textContent.includes('Hood 1983'))
 
   // Put the cursor at the end and type, the way a user would.
   editor.focus()

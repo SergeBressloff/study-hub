@@ -4,7 +4,7 @@
 ;(async () => {
   await openReading('Public Policy', 'Hood 1983')
   const editor = await until(() => document.querySelector('.cm-content'))
-  await until(() => editor.textContent.includes('# Hood 1983'))
+  await until(() => editor.textContent.includes('Hood 1983'))
   editor.focus()
   const sel = window.getSelection()
   sel.selectAllChildren(editor)

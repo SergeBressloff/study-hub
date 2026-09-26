@@ -5,15 +5,17 @@ import { HighlightList } from './HighlightList'
 export interface HighlightsMenuProps {
   highlights: Highlight[]
   activeId: string | null
-  /** Jumps to a highlight. The list closes first. */
+  /** Jumps to a highlight and opens it. The list closes first. */
   onSelect: (h: Highlight) => void
+  /** Deletes a highlight. The list stays open, to delete several. */
+  onDelete: (h: Highlight) => void
   /** Classes for the toolbar button, to match its neighbours. */
   buttonClass: string
 }
 
 /**
  * The toolbar's "Highlights (n) ▾" button and the floating list it opens. It takes no room
- * while closed. Closes on Escape, an outside click, or picking a highlight.
+ * while closed. Closes on Escape, an outside click, or picking a highlight (not deleting one).
  */
 export function HighlightsMenu(props: HighlightsMenuProps): React.JSX.Element {
   const [open, setOpen] = useState(false)
@@ -58,6 +60,7 @@ export function HighlightsMenu(props: HighlightsMenuProps): React.JSX.Element {
               setOpen(false)
               props.onSelect(h)
             }}
+            onDelete={props.onDelete}
           />
         </div>
       )}

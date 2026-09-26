@@ -3,7 +3,7 @@
 ;(async () => {
   await openReading('Public Policy', 'Hood 1983')
   const readingNote = await until(() => document.querySelector('.cm-content'))
-  await until(() => readingNote.textContent.includes('# Hood 1983'))
+  await until(() => readingNote.textContent.includes('Hood 1983'))
   if (document.querySelector('.cm-foldPlaceholder, [title="Show the frontmatter"]')) {
     throw new Error('reading note has a Properties pill')
   }
@@ -20,7 +20,7 @@
 
   const editor = await until(() =>
     [...document.querySelectorAll('.cm-content')].find((e) =>
-      e.textContent.includes('# Essay ideas')
+      e.textContent.includes('Essay ideas')
     )
   )
   editor.focus()

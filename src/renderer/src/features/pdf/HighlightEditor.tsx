@@ -12,6 +12,8 @@ export interface HighlightEditorProps {
   comment: string
   /** Called with the new values when something changed, on Save, ⌘↩ or clicking away. */
   onSave: (color: HighlightColor, comment: string) => void
+  /** A colour was picked (not saved yet), so the highlight on the page can show it now. */
+  onPreviewColor: (color: HighlightColor) => void
   onDelete: () => void
   /** Closes without saving: Esc, or clicking away with nothing changed. */
   onClose: () => void
@@ -86,7 +88,15 @@ export function HighlightEditor(props: HighlightEditorProps): React.JSX.Element 
       <div className="flex items-center gap-3 border-t border-neutral-100 px-3 py-2 dark:border-neutral-700/70">
         <div className="flex items-center gap-1">
           {HIGHLIGHT_COLORS.map((c) => (
-            <ColorDot key={c} color={c} selected={c === color} onClick={() => setColor(c)} />
+            <ColorDot
+              key={c}
+              color={c}
+              selected={c === color}
+              onClick={() => {
+                setColor(c)
+                props.onPreviewColor(c)
+              }}
+            />
           ))}
         </div>
         <button

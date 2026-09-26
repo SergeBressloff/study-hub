@@ -4,6 +4,7 @@ import {
   highlightBounds,
   hitHighlight,
   keepInside,
+  pinnedCardPosition,
   selectionToPageRects,
   toPageRect,
   toScreenBox
@@ -152,5 +153,20 @@ describe('keepInside', () => {
   })
   it('starts at the left when the pane is too narrow', () => {
     expect(keepInside(350, 700, pane)).toBe(308)
+  })
+})
+
+describe('pinnedCardPosition', () => {
+  const content = { left: 20, top: -500, width: 1200, height: 5000 }
+
+  it('sits just below the highlight, in content coordinates', () => {
+    const bounds = { x: 0.1, y: 0.25, width: 0.2, height: 0.01 }
+    // Highlight box: left 200, top 550, height 20 → below it at 576 in the window.
+    expect(pinnedCardPosition(bounds, page, content, 256)).toEqual({ left: 180, top: 1076 })
+  })
+
+  it('stays inside the content sideways', () => {
+    const bounds = { x: 0.95, y: 0, width: 0.05, height: 0.01 }
+    expect(pinnedCardPosition(bounds, page, content, 256).left).toBe(1200 - 256 - 8)
   })
 })

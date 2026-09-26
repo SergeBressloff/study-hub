@@ -8,8 +8,9 @@ import { HighlightEditor } from './HighlightEditor'
 import { HighlightToolbar } from './HighlightToolbar'
 import { HighlightHoverCard } from './HighlightHoverCard'
 import { useHoverCard } from './useHoverCard'
+import { PinnedComments } from './PinnedComments'
 import { useHighlights } from './useHighlights'
-import { selectionToPageRects, type Box } from './geometry'
+import { highlightBounds, selectionToPageRects, toScreenBox, type Box } from './geometry'
 import { usePinchZoom } from './usePinchZoom'
 import { stepZoom, MAX_ZOOM, MIN_ZOOM } from './zoom'
 
@@ -40,6 +41,8 @@ interface Pending {
   anchor: { x: number; y: number }
   /** The Reading pane's box when it started, which the toolbar stays inside. */
   pane: Box
+  /** Set once a colour is picked: the highlight made from it. The toolbar stays open. */
+  made?: { id: string; color: HighlightColor }
 }
 
 function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
@@ -60,6 +63,15 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   const { zoom, renderZoom, zoomTo } = usePinchZoom(scrollRef)
   const [paneWidth, setPaneWidth] = useState(0)
   const hoverCard = useHoverCard()
+  // Comments pinned open. Not saved: pins are a working state, so a reopened reading starts clear.
+  const [pinnedIds, setPinnedIds] = useState<string[]>([])
+  // A colour picked in the editor but not saved yet, shown on the page straight away.
+  const [previewColor, setPreviewColor] = useState<{
+    id: string
+    color: HighlightColor
+  } | null>(null)
+  // True while the toolbar's first colour is being saved, so a quick second click can't make two.
+  const creating = useRef(false)
   const restored = useRef(false)
 
   useEffect(() => {
@@ -157,40 +169,88 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
     })
   }
 
-  /** Turns the selection (or drawn area) into a highlight. */
-  const highlightPending = async (color: HighlightColor): Promise<Highlight | undefined> => {
-    if (!pending) return
+  /**
+   * Turns the selection (or drawn area) into a highlight, or recolours it if that's done. The
+   * toolbar stays open, so the colour can still change or a comment be added. Returns its id.
+   */
+  const highlightPending = async (color: HighlightColor): Promise<string | undefined> => {
+    if (!pending || creating.current) return
+    if (pending.made) {
+      if (pending.made.color !== color) void update(pending.made.id, { color })
+      setPending({ ...pending, made: { id: pending.made.id, color } })
+      return pending.made.id
+    }
     const { kind, page, rects, text } = pending
-    const h = await create({ readingId: reading.id, kind, page, rects, text, color })
-    window.getSelection()?.removeAllRanges()
-    setPending(null)
-    setAreaMode(false)
-    return h
+    creating.current = true
+    try {
+      const h = await create({ readingId: reading.id, kind, page, rects, text, color })
+      window.getSelection()?.removeAllRanges()
+      setAreaMode(false)
+      setPending((p) => p && { ...p, made: { id: h.id, color } })
+      return h.id
+    } finally {
+      creating.current = false
+    }
   }
 
   const activeHighlight = active ? highlights.find((h) => h.id === active.id) : undefined
   const hovered = hoverCard.shown
   const hoveredHighlight = hovered ? highlights.find((h) => h.id === hovered.id) : undefined
 
+  // Pinned cards whose highlight still has a comment. The one open in the editor steps aside.
+  const pinned = pinnedIds
+    .map((id) => highlights.find((h) => h.id === id))
+    .filter((h): h is Highlight => !!h && !!h.comment.trim() && h.id !== active?.id)
+
+  const pin = (id: string): void => {
+    hoverCard.hide()
+    setPinnedIds((ids) => (ids.includes(id) ? ids : [...ids, id]))
+  }
+  const unpin = (id: string): void => setPinnedIds((ids) => ids.filter((i) => i !== id))
+
   const openEditor = (id: string, anchor: { x: number; y: number }): void => {
     const pane = scrollRef.current?.getBoundingClientRect()
     if (!pane) return
     hoverCard.hide()
     setPending(null)
+    setPreviewColor(null)
     setActive({ id, anchor, pane })
   }
 
-  const jumpTo = (h: Highlight): void => {
-    scrollToPage(h.page, h.rects[0]?.y ?? 0, true)
-    setPending(null)
-    setActive(null)
+  // Opens the editor just below the highlight, as clicking it would.
+  const openEditorBelow = (h: Highlight): void => {
+    const page = scrollRef.current?.querySelector(`[data-page="${h.page}"]`)
+    if (!page) return
+    const box = toScreenBox(highlightBounds(h.rects), page.getBoundingClientRect())
+    openEditor(h.id, { x: box.left + box.width / 2, y: box.top + box.height })
   }
 
+  // Scrolls to a highlight, then opens its editor as clicking it would. The editor is placed in
+  // window coordinates, so it waits for the scroll to finish.
+  const jumpTo = (h: Highlight): void => {
+    setPending(null)
+    setActive(null)
+    const container = scrollRef.current
+    if (!container) return
+    scrollToPage(h.page, h.rects[0]?.y ?? 0, true)
+    void afterScroll(container).then(() => openEditorBelow(h))
+  }
+
+  const deleteHighlight = (h: Highlight): void => {
+    if (active?.id === h.id) setActive(null)
+    void remove(h.id)
+  }
+
+  // Only the highlight open in the editor shows a previewed colour. Closing it drops the preview.
+  const preview = previewColor && previewColor.id === active?.id ? previewColor : null
   const highlightsByPage = useMemo(() => {
     const map = new Map<number, Highlight[]>()
-    for (const h of highlights) map.set(h.page, [...(map.get(h.page) ?? []), h])
+    for (const x of highlights) {
+      const h = preview && x.id === preview.id ? { ...x, color: preview.color } : x
+      map.set(h.page, [...(map.get(h.page) ?? []), h])
+    }
     return map
-  }, [highlights])
+  }, [highlights, preview])
 
   const button =
     'rounded px-2 py-1 text-sm text-neutral-700 hover:bg-neutral-200 disabled:opacity-40 dark:text-neutral-300 dark:hover:bg-neutral-700'
@@ -241,6 +301,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
           highlights={highlights}
           activeId={active?.id ?? null}
           onSelect={jumpTo}
+          onDelete={deleteHighlight}
           buttonClass={button}
         />
       </div>
@@ -253,7 +314,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
       >
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         {/* w-max: when zoomed in past the pane's width, the pages scroll sideways. */}
-        <div className="w-max min-w-full">
+        <div className="relative w-max min-w-full">
           {file && (
             <Document
               file={file}
@@ -282,14 +343,23 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
                     onHighlightClick={openEditor}
                     onHover={(hit) => {
                       const pane = scrollRef.current?.getBoundingClientRect()
-                      hoverCard.hover(
-                        hit && pane && !pending && !active ? { ...hit, pane, zoom } : null
-                      )
+                      // A pinned highlight already shows its card.
+                      const show = hit && pane && !pending && !active && !pinnedIds.includes(hit.id)
+                      hoverCard.hover(show ? { ...hit, pane, zoom } : null)
                     }}
                   />
                 ))}
             </Document>
           )}
+          <PinnedComments
+            highlights={pinned}
+            layoutKey={`${pageWidth}:${pageSizes.length}`}
+            onUnpin={unpin}
+            onOpen={(id) => {
+              const h = highlights.find((x) => x.id === id)
+              if (h) openEditorBelow(h)
+            }}
+          />
         </div>
       </div>
 
@@ -301,6 +371,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
           pane={hovered.pane}
           onEnter={hoverCard.enterCard}
           onLeave={hoverCard.leaveCard}
+          onPin={() => pin(hovered.id)}
           onClick={() =>
             openEditor(hovered.id, {
               x: hovered.box.left + hovered.box.width / 2,
@@ -313,10 +384,11 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
         <HighlightToolbar
           anchor={pending.anchor}
           within={pending.pane}
+          color={pending.made?.color ?? null}
           onPick={highlightPending}
           onComment={async () => {
-            const h = await highlightPending('yellow')
-            if (h) openEditor(h.id, pending.anchor)
+            const id = pending.made?.id ?? (await highlightPending('yellow'))
+            if (id) openEditor(id, pending.anchor)
           }}
           onClose={() => setPending(null)}
         />
@@ -333,6 +405,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
             setActive(null)
             void update(active.id, { color, comment })
           }}
+          onPreviewColor={(color) => setPreviewColor({ id: active.id, color })}
           onDelete={() => {
             setActive(null)
             void remove(active.id)
@@ -342,4 +415,28 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
       )}
     </div>
   )
+}
+
+/**
+ * Resolves when a smooth scroll of `el` ends: on `scrollend`, soon if it never starts (already
+ * in place), or after a second at most.
+ */
+function afterScroll(el: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    let started = false
+    const done = (): void => {
+      el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('scrollend', done)
+      clearTimeout(idle)
+      clearTimeout(max)
+      resolve()
+    }
+    const onScroll = (): void => {
+      started = true
+    }
+    el.addEventListener('scroll', onScroll)
+    el.addEventListener('scrollend', done)
+    const idle = setTimeout(() => !started && done(), 150)
+    const max = setTimeout(done, 1000)
+  })
 }
