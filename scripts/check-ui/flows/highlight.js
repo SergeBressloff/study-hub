@@ -1,6 +1,6 @@
 // Makes a text highlight on page 1 and an area highlight on page 2, jumps back to the first
 // one from the toolbar's highlights list, then opens it to edit its comment. The screenshot
-// shows the edit popover.
+// shows the editor.
 ;(async () => {
   await openReading('Public Policy', 'Hood 1983')
 
@@ -20,7 +20,9 @@
   span.dispatchEvent(
     new MouseEvent('mouseup', { bubbles: true, clientX: r.right, clientY: r.bottom })
   )
-  ;(await until(() => document.querySelector('button[title="yellow"]'))).click()
+  ;(
+    await until(() => document.querySelector('[role="toolbar"] button[aria-label="yellow"]'))
+  ).click()
   await sleep(300)
 
   byText('button', 'Area').click()
@@ -41,7 +43,9 @@
   ev('pointerdown', 0.1, 0.1)
   ev('pointermove', 0.6, 0.2)
   ev('pointerup', 0.6, 0.2)
-  ;(await until(() => document.querySelector('button[title="green"]'))).click()
+  ;(
+    await until(() => document.querySelector('[role="toolbar"] button[aria-label="green"]'))
+  ).click()
   await sleep(300)
 
   byText('button', 'Highlights (').click()

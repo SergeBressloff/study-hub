@@ -1,7 +1,8 @@
-// Makes a highlight with a comment and a plain one, then checks the hover card: it appears
-// over the commented highlight and its marker after a short delay, never over the plain one,
-// stays open while the mouse moves into it, hides on scroll, and opens the editor when clicked.
-// The screenshot shows the card and the marker.
+// Makes a highlight with a comment (toolbar → Comment) and a plain one (toolbar → a colour),
+// then checks the hover card: it appears over the commented highlight and its marker after a
+// short delay, never over the plain one, stays open while the mouse moves into it, hides on
+// scroll, and opens the editor when clicked. In the editor, Esc discards and clicking away
+// saves. The screenshot shows the card and the marker.
 ;(async () => {
   await openReading('Public Policy', 'Hood 1983')
   await sleep(300)
@@ -38,6 +39,7 @@
   // A highlight with a comment.
   const i = spans.findIndex((s) => s.textContent.includes('nodality'))
   const commented = select(spans[i], spans[i].textContent.indexOf('nodality'), 40)
+  ;(await until(() => byText('[role="toolbar"] button', 'Comment'))).click()
   setValue(
     await until(() => document.querySelector('textarea')),
     "Hood's NATO scheme:\nthe four tools of government"
@@ -49,7 +51,9 @@
 
   // A plain highlight a few lines down: one click on a colour, no comment.
   const plain = select(spans[i + 8], 0, 25)
-  ;(await until(() => document.querySelector('button[title="green"]'))).click()
+  ;(
+    await until(() => document.querySelector('[role="toolbar"] button[aria-label="green"]'))
+  ).click()
   await sleep(300)
   getSelection().removeAllRanges()
 
@@ -94,13 +98,27 @@
   move(m.left + m.width / 2, m.top + m.height / 2, markers[0])
   await until(card)
   card().click()
-  const ta = await until(() => document.querySelector('textarea'))
+  let ta = await until(() => document.querySelector('textarea'))
   if (!ta.value.includes('the four tools')) throw new Error('editor lacks the comment')
+  if (document.activeElement !== ta) throw new Error('the editor did not focus its text area')
+
+  // Esc discards an edit.
+  setValue(ta, 'Discard me')
+  await sleep(100)
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   await until(() => !document.querySelector('textarea'))
-
-  // Leave the card showing for the screenshot.
   move(commented.x, commented.y)
-  await until(card)
-  return `card after ${delay} ms; plain highlight: no card; grace, scroll, marker and click-to-edit OK`
+  await until(() => card()?.textContent.includes('the four tools'))
+
+  // Clicking away saves.
+  card().click()
+  ta = await until(() => document.querySelector('textarea'))
+  setValue(ta, ta.value + '\nSaved by clicking away')
+  await sleep(100)
+  page.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  await until(() => !document.querySelector('textarea'))
+  // The saved comment shows on hover, and the card stays up for the screenshot.
+  move(commented.x, commented.y)
+  await until(() => card()?.textContent.includes('Saved by clicking away'))
+  return `card after ${delay} ms; plain highlight: no card; grace, scroll, marker, click-to-edit, Esc discards and click-away saves OK`
 })()

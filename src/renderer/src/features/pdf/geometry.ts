@@ -124,3 +124,17 @@ export function toScreenBox(r: PageRect, page: Box): Box {
     height: r.height * page.height
   }
 }
+
+/**
+ * The left edge for a popup `width` wide that wants to start at `left`, moved so it stays at
+ * least 8 px inside `within` (e.g. the Reading pane). If it can't fit, it starts at the left.
+ */
+export function keepInside(
+  left: number,
+  width: number,
+  within: { left: number; width: number }
+): number {
+  const min = within.left + 8
+  const max = within.left + within.width - width - 8
+  return Math.max(min, Math.min(left, max))
+}

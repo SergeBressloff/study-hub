@@ -20,6 +20,7 @@
   spans[first].dispatchEvent(
     new MouseEvent('mouseup', { bubbles: true, clientX: r.right, clientY: r.bottom })
   )
+  ;(await until(() => byText('[role="toolbar"] button', 'Comment'))).click()
   const ta = await until(() => document.querySelector('textarea'))
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, 'Four tools')
   ta.dispatchEvent(new Event('input', { bubbles: true }))

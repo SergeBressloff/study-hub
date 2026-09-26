@@ -4,11 +4,12 @@ import type { Highlight, HighlightColor, PageRect, Reading } from '@shared/types
 import { PDF_OPTIONS } from './pdfjs'
 import { PdfPage } from './PdfPage'
 import { HighlightsMenu } from './HighlightsMenu'
-import { HighlightPopover } from './HighlightPopover'
+import { HighlightEditor } from './HighlightEditor'
+import { HighlightToolbar } from './HighlightToolbar'
 import { HighlightHoverCard } from './HighlightHoverCard'
 import { useHoverCard } from './useHoverCard'
 import { useHighlights } from './useHighlights'
-import { selectionToPageRects } from './geometry'
+import { selectionToPageRects, type Box } from './geometry'
 import { usePinchZoom } from './usePinchZoom'
 import { stepZoom, MAX_ZOOM, MIN_ZOOM } from './zoom'
 
@@ -37,6 +38,8 @@ interface Pending {
   rects: PageRect[]
   text: string
   anchor: { x: number; y: number }
+  /** The Reading pane's box when it started, which the toolbar stays inside. */
+  pane: Box
 }
 
 function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
@@ -47,9 +50,12 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   const [areaMode, setAreaMode] = useState(false)
   const [currentPage, setCurrentPage] = useState(reading.lastPage)
   const [pending, setPending] = useState<Pending | null>(null)
-  const [active, setActive] = useState<{ id: string; anchor: { x: number; y: number } } | null>(
-    null
-  )
+  // The highlight open in the editor, where to show it, and the Reading pane's box to stay inside.
+  const [active, setActive] = useState<{
+    id: string
+    anchor: { x: number; y: number }
+    pane: Box
+  } | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const { zoom, renderZoom, zoomTo } = usePinchZoom(scrollRef)
   const [paneWidth, setPaneWidth] = useState(0)
@@ -146,17 +152,20 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
       page: Number(pageEl.dataset.page),
       rects,
       text,
-      anchor: { x: e.clientX, y: e.clientY }
+      anchor: { x: e.clientX, y: e.clientY },
+      pane: e.currentTarget.getBoundingClientRect()
     })
   }
 
-  const savePending = async (color: HighlightColor, comment: string): Promise<void> => {
+  /** Turns the selection (or drawn area) into a highlight. */
+  const highlightPending = async (color: HighlightColor): Promise<Highlight | undefined> => {
     if (!pending) return
     const { kind, page, rects, text } = pending
-    await create({ readingId: reading.id, kind, page, rects, text, color, comment })
+    const h = await create({ readingId: reading.id, kind, page, rects, text, color })
     window.getSelection()?.removeAllRanges()
     setPending(null)
     setAreaMode(false)
+    return h
   }
 
   const activeHighlight = active ? highlights.find((h) => h.id === active.id) : undefined
@@ -164,9 +173,11 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   const hoveredHighlight = hovered ? highlights.find((h) => h.id === hovered.id) : undefined
 
   const openEditor = (id: string, anchor: { x: number; y: number }): void => {
+    const pane = scrollRef.current?.getBoundingClientRect()
+    if (!pane) return
     hoverCard.hide()
     setPending(null)
-    setActive({ id, anchor })
+    setActive({ id, anchor, pane })
   }
 
   const jumpTo = (h: Highlight): void => {
@@ -264,7 +275,9 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
                     areaMode={areaMode}
                     onArea={(page, rect, anchor) => {
                       hoverCard.hide()
-                      setPending({ kind: 'area', page, rects: [rect], text: '', anchor })
+                      const pane = scrollRef.current?.getBoundingClientRect()
+                      if (pane)
+                        setPending({ kind: 'area', page, rects: [rect], text: '', anchor, pane })
                     }}
                     onHighlightClick={openEditor}
                     onHover={(hit) => {
@@ -297,29 +310,32 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
         />
       )}
       {pending && (
-        <HighlightPopover
-          isNew
+        <HighlightToolbar
           anchor={pending.anchor}
-          color="yellow"
-          comment=""
-          onSave={savePending}
+          within={pending.pane}
+          onPick={highlightPending}
+          onComment={async () => {
+            const h = await highlightPending('yellow')
+            if (h) openEditor(h.id, pending.anchor)
+          }}
           onClose={() => setPending(null)}
         />
       )}
       {active && activeHighlight && (
-        <HighlightPopover
+        <HighlightEditor
           key={active.id}
-          isNew={false}
           anchor={active.anchor}
+          within={active.pane}
           color={activeHighlight.color}
           comment={activeHighlight.comment}
-          onSave={async (color, comment) => {
-            await update(active.id, { color, comment })
+          // Close first: clicking away saves, and that click may open another highlight.
+          onSave={(color, comment) => {
             setActive(null)
+            void update(active.id, { color, comment })
           }}
-          onDelete={async () => {
-            await remove(active.id)
+          onDelete={() => {
             setActive(null)
+            void remove(active.id)
           }}
           onClose={() => setActive(null)}
         />

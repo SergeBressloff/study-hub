@@ -3,6 +3,7 @@ import {
   dragToPageRect,
   highlightBounds,
   hitHighlight,
+  keepInside,
   selectionToPageRects,
   toPageRect,
   toScreenBox
@@ -135,5 +136,21 @@ describe('toScreenBox', () => {
     expect(back.top).toBeCloseTo(250)
     expect(back.width).toBeCloseTo(500)
     expect(back.height).toBeCloseTo(100)
+  })
+})
+
+describe('keepInside', () => {
+  const pane = { left: 300, width: 600 }
+  it('leaves a popup that fits where it is', () => {
+    expect(keepInside(400, 250, pane)).toBe(400)
+  })
+  it('pulls it back from the right edge', () => {
+    expect(keepInside(800, 250, pane)).toBe(300 + 600 - 250 - 8)
+  })
+  it('pushes it in from the left edge', () => {
+    expect(keepInside(100, 250, pane)).toBe(308)
+  })
+  it('starts at the left when the pane is too narrow', () => {
+    expect(keepInside(350, 700, pane)).toBe(308)
   })
 })
