@@ -89,6 +89,11 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
 - [x] **Phase 1 — Workspace + PDF reader** (done 2026-09-23)
 - [x] **Phase 2 — Notes alongside the reading** (done 2026-09-23)
 - [ ] Phase 3 — Models + agent ← in progress (plan settled 2026-09-26)
+  - [x] `feat/model-settings`: Settings, the Claude key, Ollama detection (merged 2026-09-26)
+  - [x] `feat/agent-chat`: providers, router, streaming chat, local-only modules. Checkpoint held (merged 2026-09-26)
+  - [ ] `feat/agent-context` ← next: the PDF, highlights and note in context, with page citations (see "Notes for `feat/agent-context`" below)
+  - [ ] `feat/agent-actions`: summarise, check notes, quiz me, insert into note, with a default model and thinking setting per action
+  - [ ] Learning: the `/add-agent-tool` skill and a prompt-review subagent. Then the Phase 3 design checkpoint.
 - [ ] Phase 4 — Tasks & time management
 - [ ] Phase 5 — Deliverables & practice
 - [ ] Phase 6 — MCP integrations
@@ -224,3 +229,14 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **System prompt tone:** British English, aimed at helping the student understand rather than handing over answers. The prompt-review subagent will review it.
 - **What the agent sees so far:** only the reading's title and module name, plus the chat. The PDF, highlights and note arrive in `feat/agent-context`.
 - **Checks never call a real model:** `/check-ui` agent flows run with `STUDYHUB_FAKE_AGENT=1` (a canned, streamed answer).
+
+**Notes for `feat/agent-context`** (working notes from the chat slice, not yet decided)
+
+- **Where to start:** `src/main/agent/chat.ts` builds each request, `prompts.ts` holds the system prompt, and `providers.ts` turns a saved chat into each provider's messages. Today the agent sees only the reading's title and module name.
+- **Claude gets the PDF itself** as a `document` block, with citations turned on. Limits: 32 MB per request and 600 pages. A bigger reading falls back to extracted text.
+- **Caching:** put the document at the start of the first user turn, with a cache breakpoint after it, and keep the system prompt free of anything that changes (it's cached from the start). The top-level `cache_control` already caches the chat history. Check that `cacheReadTokens` goes up on follow-up questions (it shows in the usage line).
+- **Gemma gets text:** extract each page's text once, in the main process with pdf.js (the legacy build, as in the renderer), and keep it in SQLite. Its context is 32k tokens (`LOCAL_CONTEXT_TOKENS` in `ollama.ts`), which won't fit a long reading. Budget it: the reading's note and highlights first, then the pages around the current one. Scanned PDFs have no text layer, so Gemma can't read them until OCR is added.
+- **Both get** the highlights (page, quoted text, comment) and the reading's note. The reading pane needs to report the current page (`readings:setLastPage` already saves it).
+- **Clicking a citation** ("p. 12") should jump the Reading pane to that page. That needs a way for the agent pane to ask the reading pane to go to a page, a small shared event or callback through `Workspace`.
+- **Not turned on: refusal fallbacks.** Sonnet 5 doesn't need them. Opus 5, Opus 5.5 and Fable models can decline some requests; if the user picks one, consider the API's `fallbacks` option. A declined answer shows as "Claude declined to answer this." today.
+- **Check it** with the `STUDYHUB_FAKE_AGENT=1` flows (extend the fake so it can check what context it received). Try real Claude and Gemma by hand, since checks never call a real model.
