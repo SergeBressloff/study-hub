@@ -1,5 +1,6 @@
-// Makes a text highlight on page 1 and an area highlight on page 2, then opens the first
-// one to edit its comment. The screenshot shows the edit popover.
+// Makes a text highlight on page 1 and an area highlight on page 2, jumps back to the first
+// one from the toolbar's highlights list, then opens it to edit its comment. The screenshot
+// shows the edit popover.
 ;(async () => {
   await openReading('Public Policy', 'Hood 1983')
 
@@ -43,7 +44,13 @@
   ;(await until(() => document.querySelector('button[title="green"]'))).click()
   await sleep(300)
 
-  byText('aside button', 'nodality').click()
+  byText('button', 'Highlights (').click()
+  const listed = (
+    await until(() => document.querySelector('[aria-label="Highlights list"]'))
+  ).querySelectorAll('li').length
+  byText('[aria-label="Highlights list"] button', 'nodality').click()
+  await sleep(100)
+  if (document.querySelector('[aria-label="Highlights list"]')) throw new Error('list stayed open')
   await sleep(800)
   const mark = document.querySelector('[data-page="1"] .mix-blend-multiply > div')
   const m = mark.getBoundingClientRect()
@@ -58,5 +65,5 @@
     "Hood's NATO scheme"
   )
   ta.dispatchEvent(new Event('input', { bubbles: true }))
-  return document.querySelectorAll('aside li').length + ' highlights in list'
+  return listed + ' highlights in list'
 })()

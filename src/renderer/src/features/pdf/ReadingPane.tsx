@@ -3,8 +3,10 @@ import { Document, type DocumentProps } from 'react-pdf'
 import type { Highlight, HighlightColor, PageRect, Reading } from '@shared/types'
 import { PDF_OPTIONS } from './pdfjs'
 import { PdfPage } from './PdfPage'
-import { HighlightList } from './HighlightList'
+import { HighlightsMenu } from './HighlightsMenu'
 import { HighlightPopover } from './HighlightPopover'
+import { HighlightHoverCard } from './HighlightHoverCard'
+import { useHoverCard } from './useHoverCard'
 import { useHighlights } from './useHighlights'
 import { selectionToPageRects } from './geometry'
 import { usePinchZoom } from './usePinchZoom'
@@ -43,7 +45,6 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [pageSizes, setPageSizes] = useState<{ width: number; height: number }[]>([])
   const [areaMode, setAreaMode] = useState(false)
-  const [showList, setShowList] = useState(true)
   const [currentPage, setCurrentPage] = useState(reading.lastPage)
   const [pending, setPending] = useState<Pending | null>(null)
   const [active, setActive] = useState<{ id: string; anchor: { x: number; y: number } } | null>(
@@ -52,6 +53,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement>(null)
   const { zoom, renderZoom, zoomTo } = usePinchZoom(scrollRef)
   const [paneWidth, setPaneWidth] = useState(0)
+  const hoverCard = useHoverCard()
   const restored = useRef(false)
 
   useEffect(() => {
@@ -103,6 +105,8 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   // Work out the current page while scrolling, and save it (debounced).
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const onScroll = (): void => {
+    // The card is placed in window coordinates, so it's stale once the page moves.
+    hoverCard.hide()
     const container = scrollRef.current
     if (!container) return
     const probe = container.scrollTop + container.clientHeight / 3
@@ -136,6 +140,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
     const text = sel.toString().replace(/\s+/g, ' ').trim()
     if (rects.length === 0 || !text) return
     setActive(null)
+    hoverCard.hide()
     setPending({
       kind: 'text',
       page: Number(pageEl.dataset.page),
@@ -155,6 +160,14 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   }
 
   const activeHighlight = active ? highlights.find((h) => h.id === active.id) : undefined
+  const hovered = hoverCard.shown
+  const hoveredHighlight = hovered ? highlights.find((h) => h.id === hovered.id) : undefined
+
+  const openEditor = (id: string, anchor: { x: number; y: number }): void => {
+    hoverCard.hide()
+    setPending(null)
+    setActive({ id, anchor })
+  }
 
   const jumpTo = (h: Highlight): void => {
     scrollToPage(h.page, h.rects[0]?.y ?? 0, true)
@@ -213,69 +226,76 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
         >
           Area
         </button>
-        <button
-          className={`${button} ${showList ? 'bg-neutral-200 dark:bg-neutral-700' : ''}`}
-          onClick={() => setShowList((s) => !s)}
-          title="Show highlights"
-        >
-          Highlights {highlights.length > 0 && `(${highlights.length})`}
-        </button>
+        <HighlightsMenu
+          highlights={highlights}
+          activeId={active?.id ?? null}
+          onSelect={jumpTo}
+          buttonClass={button}
+        />
       </div>
 
-      <div className="flex min-h-0 flex-1">
-        <div
-          ref={scrollRef}
-          onScroll={onScroll}
-          onMouseUp={onMouseUp}
-          className="relative min-w-0 flex-1 overflow-auto bg-neutral-100 px-4 py-4 dark:bg-neutral-950"
-        >
-          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          {/* w-max: when zoomed in past the pane's width, the pages scroll sideways. */}
-          <div className="w-max min-w-full">
-            {file && (
-              <Document
-                file={file}
-                options={PDF_OPTIONS}
-                onLoadSuccess={onLoad}
-                onLoadError={(e) => setError(e.message)}
-                loading={<p className="text-sm text-neutral-500 dark:text-neutral-400">Loading…</p>}
-              >
-                {pageWidth > 0 &&
-                  pageSizes.map((size, i) => (
-                    <PdfPage
-                      key={i + 1}
-                      pageNumber={i + 1}
-                      width={pageWidth}
-                      renderWidth={Math.max(200, fitWidth * renderZoom)}
-                      height={(pageWidth * size.height) / size.width}
-                      highlights={highlightsByPage.get(i + 1) ?? []}
-                      activeId={active?.id ?? null}
-                      areaMode={areaMode}
-                      onArea={(page, rect, anchor) =>
-                        setPending({ kind: 'area', page, rects: [rect], text: '', anchor })
-                      }
-                      onHighlightClick={(id, anchor) => {
-                        setPending(null)
-                        setActive({ id, anchor })
-                      }}
-                    />
-                  ))}
-              </Document>
-            )}
-          </div>
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        onMouseUp={onMouseUp}
+        className="relative min-h-0 flex-1 overflow-auto bg-neutral-100 px-4 py-4 dark:bg-neutral-950"
+      >
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {/* w-max: when zoomed in past the pane's width, the pages scroll sideways. */}
+        <div className="w-max min-w-full">
+          {file && (
+            <Document
+              file={file}
+              options={PDF_OPTIONS}
+              onLoadSuccess={onLoad}
+              onLoadError={(e) => setError(e.message)}
+              loading={<p className="text-sm text-neutral-500 dark:text-neutral-400">Loading…</p>}
+            >
+              {pageWidth > 0 &&
+                pageSizes.map((size, i) => (
+                  <PdfPage
+                    key={i + 1}
+                    pageNumber={i + 1}
+                    width={pageWidth}
+                    renderWidth={Math.max(200, fitWidth * renderZoom)}
+                    height={(pageWidth * size.height) / size.width}
+                    highlights={highlightsByPage.get(i + 1) ?? []}
+                    activeId={active?.id ?? null}
+                    areaMode={areaMode}
+                    onArea={(page, rect, anchor) => {
+                      hoverCard.hide()
+                      setPending({ kind: 'area', page, rects: [rect], text: '', anchor })
+                    }}
+                    onHighlightClick={openEditor}
+                    onHover={(hit) => {
+                      const pane = scrollRef.current?.getBoundingClientRect()
+                      hoverCard.hover(
+                        hit && pane && !pending && !active ? { ...hit, pane, zoom } : null
+                      )
+                    }}
+                  />
+                ))}
+            </Document>
+          )}
         </div>
-
-        {showList && (
-          <aside className="w-64 shrink-0 overflow-y-auto border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-            <HighlightList
-              highlights={highlights}
-              activeId={active?.id ?? null}
-              onSelect={jumpTo}
-            />
-          </aside>
-        )}
       </div>
 
+      {/* Hidden while a popover is open, and once the zoom changes (its box would be stale). */}
+      {hovered && hoveredHighlight && !pending && !active && hovered.zoom === zoom && (
+        <HighlightHoverCard
+          highlight={hoveredHighlight}
+          box={hovered.box}
+          pane={hovered.pane}
+          onEnter={hoverCard.enterCard}
+          onLeave={hoverCard.leaveCard}
+          onClick={() =>
+            openEditor(hovered.id, {
+              x: hovered.box.left + hovered.box.width / 2,
+              y: hovered.box.top + hovered.box.height
+            })
+          }
+        />
+      )}
       {pending && (
         <HighlightPopover
           isNew

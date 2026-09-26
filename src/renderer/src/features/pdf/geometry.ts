@@ -94,3 +94,33 @@ export function dragToPageRect(
     page
   )
 }
+
+/** The topmost (latest drawn) highlight with a rect holding the point, given in page fractions. */
+export function hitHighlight<T extends { rects: PageRect[] }>(
+  highlights: T[],
+  x: number,
+  y: number
+): T | undefined {
+  return highlights.findLast((h) =>
+    h.rects.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)
+  )
+}
+
+/** The smallest rect holding all of `rects`, in page fractions. */
+export function highlightBounds(rects: PageRect[]): PageRect {
+  const x = Math.min(...rects.map((r) => r.x))
+  const y = Math.min(...rects.map((r) => r.y))
+  const right = Math.max(...rects.map((r) => r.x + r.width))
+  const bottom = Math.max(...rects.map((r) => r.y + r.height))
+  return { x, y, width: right - x, height: bottom - y }
+}
+
+/** A rect in page fractions, as a box in screen pixels. The inverse of `toPageRect`. */
+export function toScreenBox(r: PageRect, page: Box): Box {
+  return {
+    left: page.left + r.x * page.width,
+    top: page.top + r.y * page.height,
+    width: r.width * page.width,
+    height: r.height * page.height
+  }
+}
