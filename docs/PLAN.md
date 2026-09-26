@@ -196,3 +196,8 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **The new-highlight toolbar stays open after a colour,** with that dot marked, until you click away or press Esc. Another colour recolours the same highlight, and "Comment" opens the editor on it, so there's no need to reselect the text to add a comment.
 - **In the editor, a colour shows on the page as soon as it's picked.** Clicking away saves it (as it does the comment). Esc puts the old colour back.
 - Highlight updates now show at once, before the database answers (`useHighlights.update`), so a saved colour doesn't flash back.
+
+**Highlights list (2026-09-26)**, before Phase 3, after testing.
+
+- **Picking a highlight in "Highlights ▾"** scrolls to it and then opens its editor, as clicking it on the page would.
+- **Each row has a trash button** (shown on hover) that deletes the highlight with no confirmation, like the editor's. The list stays open, to delete several. This also reaches highlights hidden under others, which clicking on the page can't.

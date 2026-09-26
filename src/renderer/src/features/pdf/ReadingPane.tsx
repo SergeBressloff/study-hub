@@ -225,10 +225,20 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
     openEditor(h.id, { x: box.left + box.width / 2, y: box.top + box.height })
   }
 
+  // Scrolls to a highlight, then opens its editor as clicking it would. The editor is placed in
+  // window coordinates, so it waits for the scroll to finish.
   const jumpTo = (h: Highlight): void => {
-    scrollToPage(h.page, h.rects[0]?.y ?? 0, true)
     setPending(null)
     setActive(null)
+    const container = scrollRef.current
+    if (!container) return
+    scrollToPage(h.page, h.rects[0]?.y ?? 0, true)
+    void afterScroll(container).then(() => openEditorBelow(h))
+  }
+
+  const deleteHighlight = (h: Highlight): void => {
+    if (active?.id === h.id) setActive(null)
+    void remove(h.id)
   }
 
   // Only the highlight open in the editor shows a previewed colour. Closing it drops the preview.
@@ -291,6 +301,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
           highlights={highlights}
           activeId={active?.id ?? null}
           onSelect={jumpTo}
+          onDelete={deleteHighlight}
           buttonClass={button}
         />
       </div>
@@ -404,4 +415,28 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
       )}
     </div>
   )
+}
+
+/**
+ * Resolves when a smooth scroll of `el` ends: on `scrollend`, soon if it never starts (already
+ * in place), or after a second at most.
+ */
+function afterScroll(el: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    let started = false
+    const done = (): void => {
+      el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('scrollend', done)
+      clearTimeout(idle)
+      clearTimeout(max)
+      resolve()
+    }
+    const onScroll = (): void => {
+      started = true
+    }
+    el.addEventListener('scroll', onScroll)
+    el.addEventListener('scrollend', done)
+    const idle = setTimeout(() => !started && done(), 150)
+    const max = setTimeout(done, 1000)
+  })
 }
