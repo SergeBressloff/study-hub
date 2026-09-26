@@ -52,7 +52,7 @@ describe('modules', () => {
     const { migrateForTest } = await import('./schema')
     migrateForTest(old)
     expect(repo.listModules(old)).toEqual([
-      { id: 'm1', name: 'Law', group: 'Term 1', notesFolder: '/vault/Term 1/Law' }
+      { id: 'm1', name: 'Law', group: 'Term 1', notesFolder: '/vault/Term 1/Law', localOnly: false }
     ])
     expect(repo.listReadings(old, 'm1')).toHaveLength(1)
     expect(repo.getSetting(old, 'notesRoot')).toBeNull()
@@ -91,5 +91,82 @@ describe('readings and highlights', () => {
     expect(repo.listHighlights(db, r.id)).toHaveLength(1)
     repo.deleteHighlight(db, h.id)
     expect(repo.listHighlights(db, r.id)).toHaveLength(0)
+  })
+})
+
+describe('local-only modules', () => {
+  it('are off by default and can be switched on and off', () => {
+    const m = addModule()
+    expect(m.localOnly).toBe(false)
+    expect(repo.updateModule(db, m.id, { localOnly: true }).localOnly).toBe(true)
+    expect(repo.getModule(db, m.id)?.localOnly).toBe(true)
+    expect(repo.updateModule(db, m.id, { name: 'Renamed' }).localOnly).toBe(true)
+    expect(repo.createModule(db, { name: 'Private', group: null, localOnly: true }).localOnly).toBe(
+      true
+    )
+  })
+})
+
+describe('chats', () => {
+  const addReading = (): string =>
+    repo.insertReading(db, { moduleId: addModule().id, title: 'Hood', libraryPath: 'P/Hood.pdf' })
+      .id
+
+  const ask = (chatId: string, text: string): repo.StoredMessage =>
+    repo.addMessage(db, {
+      chatId,
+      role: 'user',
+      text,
+      provider: null,
+      model: null,
+      usage: null,
+      raw: null,
+      status: 'done',
+      error: null
+    })
+
+  it('keeps messages in order, with usage and Claude’s raw blocks', () => {
+    const chat = repo.createChat(db, addReading(), 'What is nodality?')
+    ask(chat.id, 'What is nodality?')
+    const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }
+    repo.addMessage(db, {
+      id: 'answer-1',
+      chatId: chat.id,
+      role: 'assistant',
+      text: 'Being at the centre of a network.',
+      provider: 'claude',
+      model: 'claude-sonnet-5',
+      usage,
+      raw: '[{"type":"text","text":"Being at the centre of a network."}]',
+      status: 'done',
+      error: null
+    })
+    const messages = repo.listMessages(db, chat.id)
+    expect(messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    expect(messages[1]).toMatchObject({ id: 'answer-1', usage, model: 'claude-sonnet-5' })
+    expect(messages[1].raw).toContain('centre')
+  })
+
+  it('lists a reading’s chats, most recently used first', async () => {
+    const readingId = addReading()
+    const first = repo.createChat(db, readingId, 'First')
+    const second = repo.createChat(db, readingId, 'Second')
+    await new Promise((r) => setTimeout(r, 5))
+    ask(first.id, 'Back to the first chat')
+    expect(repo.listChats(db, readingId).map((c) => c.id)).toEqual([first.id, second.id])
+  })
+
+  it('deletes a chat with its messages, and a module’s chats with the module', () => {
+    const readingId = addReading()
+    const chat = repo.createChat(db, readingId, 'Q')
+    ask(chat.id, 'Q')
+    repo.deleteChat(db, chat.id)
+    expect(repo.listMessages(db, chat.id)).toEqual([])
+
+    const kept = repo.createChat(db, readingId, 'Kept until the module goes')
+    ask(kept.id, 'Q')
+    repo.deleteModule(db, repo.getReading(db, readingId)!.moduleId)
+    expect(repo.getChat(db, kept.id)).toBeNull()
+    expect(repo.listMessages(db, kept.id)).toEqual([])
   })
 })

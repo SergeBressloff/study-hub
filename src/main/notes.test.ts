@@ -40,12 +40,18 @@ describe('isInside', () => {
 
 describe('notesDirFor', () => {
   it('uses the linked folder, or a safe-named folder under the notes root', () => {
-    expect(notesDirFor({ id: 'm', name: 'Law', group: null, notesFolder: '/v/Law' }, '/n')).toBe(
-      '/v/Law'
-    )
-    expect(notesDirFor({ id: 'm', name: 'Law: 1', group: null, notesFolder: null }, '/n')).toBe(
-      '/n/Law- 1'
-    )
+    expect(
+      notesDirFor(
+        { id: 'm', name: 'Law', group: null, notesFolder: '/v/Law', localOnly: false },
+        '/n'
+      )
+    ).toBe('/v/Law')
+    expect(
+      notesDirFor(
+        { id: 'm', name: 'Law: 1', group: null, notesFolder: null, localOnly: false },
+        '/n'
+      )
+    ).toBe('/n/Law- 1')
   })
 })
 

@@ -244,7 +244,7 @@ function LocalSettings({ local, models }: LocalSettingsProps): React.JSX.Element
           <>
             Local models run privately on this Mac, at no cost. Install Ollama from ollama.com or
             with <Code>brew install ollama</Code>, then pull a Gemma model, e.g.{' '}
-            <Code>ollama pull gemma3</Code>.
+            <Code>ollama pull gemma4:26b</Code>.
           </>
         )}
         {local.state === 'stopped' && (
@@ -254,7 +254,7 @@ function LocalSettings({ local, models }: LocalSettingsProps): React.JSX.Element
         )}
         {local.state === 'running' && local.models.length === 0 && (
           <>
-            No models yet. Pull a Gemma model in Terminal, e.g. <Code>ollama pull gemma3</Code>,
+            No models yet. Pull a Gemma model in Terminal, e.g. <Code>ollama pull gemma4:26b</Code>,
             then check again.
           </>
         )}

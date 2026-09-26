@@ -34,8 +34,10 @@
     "@lezer/highlight": "^1.2.3",
     "codemirror": "^6.0.2",
     "ollama": "^0.6.3",
+    "react-markdown": "^10.1.0",
     "react-pdf": "^11.0.0",
-    "react-resizable-panels": "^4.13.2"
+    "react-resizable-panels": "^4.13.2",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@electron-toolkit/eslint-config-prettier": "^3.0.0",

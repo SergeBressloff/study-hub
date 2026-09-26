@@ -6,11 +6,18 @@ import { importPdfs, readReadingFile } from './library'
 import * as modules from './modules'
 import * as notes from './notes'
 import { readyToClose } from './closeGuard'
-import { devPickedFolder } from './devHooks'
+import { devPickedFolder, FAKE_MODELS_STATUS, fakeAgent, fakeChatProvider } from './devHooks'
 import type { Cipher } from './secrets'
 import * as models from './agent/models'
-import { describeKeyError, listClaudeModels } from './agent/anthropic'
-import { checkOllama } from './agent/ollama'
+import {
+  claudeProvider,
+  describeClaudeError,
+  describeKeyError,
+  listClaudeModels
+} from './agent/anthropic'
+import { checkOllama, describeOllamaError, ollamaProvider } from './agent/ollama'
+import { sendMessage, stopAnswer, type ChatDeps } from './agent/chat'
+import { readSecret } from './secrets'
 
 type Handlers = {
   [C in IpcChannel]: (
@@ -54,6 +61,25 @@ export function registerIpc(db: DatabaseSync, { libraryDir, notesRoot }: AppFold
     return notes.notesDirFor(mod, notesRoot)
   }
   let stopWatching = (): void => {}
+
+  const chatDeps: ChatDeps = {
+    status: () =>
+      fakeAgent() ? Promise.resolve(FAKE_MODELS_STATUS) : models.modelsStatus(db, modelSources),
+    provider: (provider) => {
+      if (fakeAgent()) return fakeChatProvider()
+      if (provider === 'local') return ollamaProvider()
+      const key = readSecret(db, keychainCipher, 'anthropicApiKey')
+      if (!key) throw new Error('No Claude API key is saved.')
+      return claudeProvider(key)
+    },
+    describeError: (provider, err) =>
+      provider === 'claude' ? describeClaudeError(err) : describeOllamaError(err),
+    emit: {
+      thinking: (runId) => emit('agent:thinking', runId),
+      delta: (runId, text) => emit('agent:delta', runId, text),
+      done: (runId, message) => emit('agent:done', runId, message)
+    }
+  }
 
   const pickFolder = async (title: string): Promise<string | null> => {
     const preset = devPickedFolder()
@@ -124,11 +150,17 @@ export function registerIpc(db: DatabaseSync, { libraryDir, notesRoot }: AppFold
         : () => {}
     },
 
-    'models:status': () => models.modelsStatus(db, modelSources),
+    'models:status': () => chatDeps.status(),
     'models:saveClaudeKey': (key) => models.saveClaudeKey(db, modelSources, key),
     'models:checkClaudeKey': () => models.checkClaudeKey(db, modelSources),
     'models:removeClaudeKey': () => models.removeClaudeKey(db),
     'models:setDefault': (provider, modelId) => models.setDefaultModel(db, provider, modelId),
+
+    'chats:list': (readingId) => repo.listChats(db, readingId),
+    'chats:messages': (chatId) => repo.listMessages(db, chatId).map(repo.forUi),
+    'chats:delete': (chatId) => repo.deleteChat(db, chatId),
+    'agent:send': (input) => sendMessage(db, chatDeps, input),
+    'agent:stop': (runId) => stopAnswer(runId),
 
     'app:readyToClose': readyToClose
   }

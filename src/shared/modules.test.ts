@@ -45,6 +45,7 @@ const mod = (name: string, group: string | null): Module => ({
   name,
   group,
   notesFolder: null,
+  localOnly: false,
   missing: false
 })
 

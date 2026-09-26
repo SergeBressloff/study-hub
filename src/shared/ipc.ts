@@ -13,6 +13,7 @@ import type {
   Reading
 } from './types'
 import type { KeyCheck, ModelsStatus, Provider } from './models'
+import type { ChatMessage, ChatSummary, SendInput, SendResult } from './chat'
 
 /**
  * Every IPC channel between the renderer and the main process, with its arguments and result.
@@ -72,6 +73,15 @@ export interface IpcContract {
   'models:removeClaudeKey': () => void
   'models:setDefault': (provider: Provider, modelId: string) => void
 
+  /** A reading's chats, most recently used first. */
+  'chats:list': (readingId: string) => ChatSummary[]
+  'chats:messages': (chatId: string) => ChatMessage[]
+  'chats:delete': (chatId: string) => void
+  /** Saves the question and starts the answer, which streams in as `agent:*` events. */
+  'agent:send': (input: SendInput) => SendResult
+  /** Stops a streaming answer. The text so far is kept. */
+  'agent:stop': (runId: string) => void
+
   /** Answers `app:beforeClose`: unsaved work is saved, so the window can close. */
   'app:readyToClose': () => void
 }
@@ -82,6 +92,12 @@ export type IpcChannel = keyof IpcContract
 export interface IpcEvents {
   /** A file in the watched module's notes folder was added, changed, renamed or deleted. */
   'notes:changed': (moduleId: string, relPath: string) => void
+  /** The model is thinking before it answers. */
+  'agent:thinking': (runId: string) => void
+  /** More of an answer's text. */
+  'agent:delta': (runId: string, text: string) => void
+  /** The answer is finished (or stopped, or failed) and saved. */
+  'agent:done': (runId: string, message: ChatMessage) => void
   /** The window is about to close (or the app to quit). Save anything pending, then answer `app:readyToClose`. */
   'app:beforeClose': () => void
 }

@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import type { Reading } from '@shared/types'
+import { ChatPanel } from './ChatPanel'
 
 const TABS = [
   {
     id: 'agent',
-    label: 'Agent',
-    body: 'Chat with Claude or Gemma about this reading arrives in Phase 3.'
+    label: 'Agent'
   },
   {
     id: 'deliverable',
@@ -15,13 +16,13 @@ const TABS = [
 
 /** The agent and the deliverable share this pane as tabs. The deliverable may move to its own pane later. */
 export interface AgentPaneProps {
+  reading: Reading | null
   collapsed: boolean
   onToggle: () => void
 }
 
-export function AgentPane({ collapsed, onToggle }: AgentPaneProps): React.JSX.Element {
+export function AgentPane({ reading, collapsed, onToggle }: AgentPaneProps): React.JSX.Element {
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('agent')
-  const current = TABS.find((t) => t.id === tab)!
 
   if (collapsed) {
     // A thin rail: click anywhere on it to open the pane again.
@@ -61,7 +62,17 @@ export function AgentPane({ collapsed, onToggle }: AgentPaneProps): React.JSX.El
           »
         </button>
       </div>
-      <p className="p-4 text-sm text-neutral-500 dark:text-neutral-400">{current.body}</p>
+      {tab === 'deliverable' ? (
+        <Placeholder>{TABS[1].body}</Placeholder>
+      ) : reading ? (
+        <ChatPanel key={reading.id} reading={reading} />
+      ) : (
+        <Placeholder>Open a reading to chat about it with Claude or a local model.</Placeholder>
+      )}
     </div>
   )
+}
+
+function Placeholder({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return <p className="p-4 text-sm text-neutral-500 dark:text-neutral-400">{children}</p>
 }

@@ -2,6 +2,8 @@ import { app, BrowserWindow, nativeTheme } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import type { NewModule } from '@shared/types'
+import type { ModelsStatus } from '@shared/models'
+import type { ChatProvider } from './agent/providers'
 import * as repo from './db/repo'
 import { importPdfs } from './library'
 
@@ -15,6 +17,7 @@ import { importPdfs } from './library'
 //   STUDYHUB_EVAL=<js file>    run this script in the page after it loads (it may return a promise)
 //   STUDYHUB_THEME=light|dark  force a colour scheme (default: follow macOS)
 //   STUDYHUB_SCREENSHOT=<png>  save a screenshot after the script finishes, then quit
+//   STUDYHUB_FAKE_AGENT=1      the agent streams a canned answer: no API key, no Ollama, no cost
 
 const env = (name: string): string | undefined => (app.isPackaged ? undefined : process.env[name])
 
@@ -82,3 +85,63 @@ export function runScreenshotHooks(win: BrowserWindow): void {
 }
 
 const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+/** True when the agent should use the canned answer below instead of a real model. */
+export const fakeAgent = (): boolean => env('STUDYHUB_FAKE_AGENT') === '1'
+
+/** What the fake agent reports: a Claude key and one local model, as if both were set up. */
+export const FAKE_MODELS_STATUS: ModelsStatus = {
+  claude: {
+    hasKey: true,
+    models: [{ id: 'claude-sonnet-5', label: 'Claude Sonnet 5' }],
+    defaultModel: 'claude-sonnet-5'
+  },
+  local: {
+    state: 'running',
+    models: [{ id: 'gemma4:26b', label: 'gemma4:26b · 25.8B · 17.0 GB' }],
+    defaultModel: 'gemma4:26b'
+  }
+}
+
+const FAKE_ANSWER = `Hood groups the **tools of government** by the resource each one draws on:
+
+1. **Nodality**: being at the centre of information networks
+2. **Authority**: the legal power to command or forbid
+3. **Treasure**: money, or anything that can be exchanged
+4. **Organisation**: people, buildings and equipment
+
+| Tool | Detector example | Effector example |
+|---|---|---|
+| Nodality | Surveys | Public campaigns |
+| Authority | Licences | Bans |
+
+Each tool can be used as a \`detector\` (to learn about the world) or an \`effector\` (to change it).`
+
+/** Streams the canned answer a word at a time, after a short "thinking" pause. */
+export function fakeChatProvider(): ChatProvider {
+  return {
+    async stream({ signal, onThinking, onText }) {
+      const wait = (ms: number): Promise<void> =>
+        new Promise((resolve, reject) => {
+          if (signal.aborted) return reject(new Error('Stopped'))
+          const t = setTimeout(resolve, ms)
+          signal.addEventListener('abort', () => {
+            clearTimeout(t)
+            reject(new Error('Stopped'))
+          })
+        })
+      onThinking()
+      await wait(400)
+      for (const word of FAKE_ANSWER.split(/(?<= )/)) {
+        onText(word)
+        await wait(25)
+      }
+      return {
+        text: FAKE_ANSWER,
+        usage: { inputTokens: 1200, outputTokens: 110, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        raw: null,
+        warning: null
+      }
+    }
+  }
+}
