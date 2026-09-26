@@ -20,9 +20,9 @@ The build plan is in phases 0–6: Foundations → Workspace + PDF → Notes →
 
 Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 
-- `src/main/` is the Electron main process (Node). It owns the filesystem, SQLite, API keys, model calls, MCP servers and Google Calendar.
+- `src/main/` is the Electron main process (Node). It owns the filesystem, SQLite, API keys, model calls, MCP servers and Google Calendar. Model code is in `src/main/agent/` (Claude through `@anthropic-ai/sdk`, local models through `ollama`), and secrets go through `src/main/secrets.ts`.
 - `src/preload/` is the only bridge between the two. It exposes a typed `window.api` through `contextBridge`.
-- `src/renderer/src/` is the React UI, with one folder per feature: `features/pdf`, `notes`, `agent`, `tasks`, `workspace`.
+- `src/renderer/src/` is the React UI, with one folder per feature: `features/pdf`, `notes`, `library`, `agent`, `settings`, `tasks`, `workspace`.
 - `src/shared/` holds types, IPC channel contracts and pure logic used by both sides (import as `@shared/...`).
 - **Adding an IPC channel:** add it to `IpcContract` in `src/shared/ipc.ts`, then implement it in `src/main/ipc.ts`. TypeScript flags any channel that's missing. The renderer calls `window.api.invoke('channel', ...args)`.
 - **Data:** SQLite via `node:sqlite`. The schema is in `src/main/db/schema.ts` (append a migration, never edit a shipped one), and queries are in `src/main/db/repo.ts`. Imported PDFs are copied to `~/Documents/Study Hub/Library/` (to `<profile>/library/` in /check-ui runs). Notes are read and written by `src/main/notes.ts`. Unlinked modules use `~/Documents/Study Hub/Notes/<Module>/` (`<profile>/notes/` in /check-ui runs).

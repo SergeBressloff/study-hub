@@ -6,6 +6,7 @@ import { ReadingPane } from '../pdf/ReadingPane'
 import { NotesPane } from '../notes/NotesPane'
 import { saveAllNotes } from '../notes/useNote'
 import { AgentPane } from '../agent/AgentPane'
+import { SettingsDialog } from '../settings/SettingsDialog'
 
 /**
  * The main window: Library | Reading | Notes | Agent, side by side in resizable panes.
@@ -22,6 +23,19 @@ export function Workspace(): React.JSX.Element {
       }),
     []
   )
+  // ⌘, opens Settings, as in other Mac apps.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.metaKey && e.key === ',') {
+        e.preventDefault()
+        setSettingsOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const layout = useDefaultLayout({ id: 'workspace', storage: localStorage })
   // The agent pane collapses to a thin rail. Its state follows the panel, so dragging it
   // closed works too.
@@ -29,43 +43,50 @@ export function Workspace(): React.JSX.Element {
   const [agentCollapsed, setAgentCollapsed] = useState(false)
 
   return (
-    <Group
-      orientation="horizontal"
-      className="h-full"
-      defaultLayout={layout.defaultLayout}
-      onLayoutChanged={layout.onLayoutChanged}
-    >
-      <Panel id="library" defaultSize="16" minSize={180}>
-        <LibraryPane openReading={reading} onOpenReading={setReading} />
-      </Panel>
-      <PaneSeparator />
-      <Panel id="reading" defaultSize="44" minSize={320}>
-        <ReadingPane reading={reading} />
-      </Panel>
-      <PaneSeparator />
-      <Panel id="notes" defaultSize="22" minSize={200}>
-        <NotesPane reading={reading} />
-      </Panel>
-      <PaneSeparator />
-      <Panel
-        id="agent"
-        defaultSize="18"
-        minSize={200}
-        collapsible
-        collapsedSize={36}
-        panelRef={agentRef}
-        onResize={() => setAgentCollapsed(agentRef.current?.isCollapsed() ?? false)}
+    <>
+      <Group
+        orientation="horizontal"
+        className="h-full"
+        defaultLayout={layout.defaultLayout}
+        onLayoutChanged={layout.onLayoutChanged}
       >
-        <AgentPane
-          collapsed={agentCollapsed}
-          onToggle={() =>
-            agentRef.current?.isCollapsed()
-              ? agentRef.current.expand()
-              : agentRef.current?.collapse()
-          }
-        />
-      </Panel>
-    </Group>
+        <Panel id="library" defaultSize="16" minSize={180}>
+          <LibraryPane
+            openReading={reading}
+            onOpenReading={setReading}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
+        </Panel>
+        <PaneSeparator />
+        <Panel id="reading" defaultSize="44" minSize={320}>
+          <ReadingPane reading={reading} />
+        </Panel>
+        <PaneSeparator />
+        <Panel id="notes" defaultSize="22" minSize={200}>
+          <NotesPane reading={reading} />
+        </Panel>
+        <PaneSeparator />
+        <Panel
+          id="agent"
+          defaultSize="18"
+          minSize={200}
+          collapsible
+          collapsedSize={36}
+          panelRef={agentRef}
+          onResize={() => setAgentCollapsed(agentRef.current?.isCollapsed() ?? false)}
+        >
+          <AgentPane
+            collapsed={agentCollapsed}
+            onToggle={() =>
+              agentRef.current?.isCollapsed()
+                ? agentRef.current.expand()
+                : agentRef.current?.collapse()
+            }
+          />
+        </Panel>
+      </Group>
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+    </>
   )
 }
 

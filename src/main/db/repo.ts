@@ -29,6 +29,10 @@ export function setSetting(db: DatabaseSync, key: string, value: string): void {
   ).run(key, value)
 }
 
+export function deleteSetting(db: DatabaseSync, key: string): void {
+  db.prepare('DELETE FROM settings WHERE key = ?').run(key)
+}
+
 // ---- Modules ----
 
 export type StoredModule = Omit<Module, 'missing'>
