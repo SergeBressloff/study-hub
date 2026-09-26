@@ -20,6 +20,7 @@ If `$CLAUDE_JOB_DIR` isn't set, save to a temporary folder instead.
   - `open-reading` opens the sample PDF.
   - `highlight` makes a text highlight and an area highlight, jumps back to the first from the toolbar's "Highlights ▾" list, then opens it in the editor.
   - `highlight-hover` makes a commented highlight (toolbar → Comment) and a plain one (toolbar → a colour), then checks the hover card: its delay, no card for the plain one, staying open while the mouse is in it, hiding on scroll, the comment marker and click-to-edit. In the editor, Esc must discard and clicking away must save. The screenshot shows the card.
+  - `pin-comment` pins two comments from their hover cards and checks they stay open while the mouse leaves, the user types in the notes, the PDF scrolls (0 px drift) and zooms; that a pinned highlight gets no second card, clicking one opens its editor, and the filled pin unpins. The screenshot shows a pinned card while typing in the notes.
   - `pinch-zoom` pinches in over a word, then out to 50 % (synthetic ctrl+wheel events, as a trackpad sends). It samples every frame and fails if the spot under the pointer drifts while pinching or if anything moves when the pages redraw sharp. A real trackpad still needs a manual check in `npm run dev`.
   - `multiline-highlight` collapses the agent pane and highlights across several lines of justified text.
   - `import-modules` opens "Import from folders" and ticks two folders (screenshot shows the checklist).

@@ -138,3 +138,20 @@ export function keepInside(
   const max = within.left + within.width - width - 8
   return Math.max(min, Math.min(left, max))
 }
+
+/**
+ * Where a pinned comment card goes: just below its highlight, kept inside `content` sideways.
+ * `page` and `content` are screen boxes; the result is in `content`'s own coordinates, so the
+ * card scrolls with the pages.
+ */
+export function pinnedCardPosition(
+  bounds: PageRect,
+  page: Box,
+  content: Box,
+  width: number,
+  gap = 6
+): { left: number; top: number } {
+  const box = toScreenBox(bounds, page)
+  const left = keepInside(box.left, width, content) - content.left
+  return { left, top: box.top + box.height + gap - content.top }
+}

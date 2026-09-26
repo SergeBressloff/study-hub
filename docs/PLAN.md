@@ -182,3 +182,11 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Marks hide away from the cursor,** as in Obsidian's Live Preview: `#` on headings and the `**`, `*`, `~~` and backticks around inline styles. They come back on the line the cursor (or a selection) is on, so they can be edited, but only while the notes editor has focus. Otherwise every mark is hidden. It's display only: the `.md` file keeps every mark (`livePreview.ts`, `livePreviewMarks.ts`).
 - **Not hidden (yet):** links, list bullets, quote `>` and code fences still show their Markdown.
 - **The editor parses GitHub-flavoured Markdown** (as Obsidian does), so `~~strikethrough~~`, tables and task lists are recognised.
+
+**Pinned comments (2026-09-26)**, before Phase 3. Option A of four (pin on the card; a dock, click-to-pin and a hold-key were considered).
+
+- **Hover stays the default.** A pin icon in the comment card keeps it open. A pinned card shows a filled pin, which unpins it (no separate ×, since it would do the same).
+- **A pinned card stays open** while the mouse leaves, you click or type in the notes, and the PDF scrolls or zooms. It sits in the scrolled pages just below its highlight, so it moves with the text (`PinnedComments.tsx`, `pinnedCardPosition` in `geometry.ts`).
+- **Several can be pinned at once.** Hovering over a pinned highlight doesn't open a second card. Clicking a pinned card opens the editor, and the card steps aside while it's open.
+- **Pins are a working state, not data:** they aren't saved, so a reopened reading starts clear. Esc doesn't close them, because Esc in the notes shouldn't reach the PDF.
+- **Possible later:** if a pinned highlight scrolling out of view gets in the way, dock the card at the pane's edge (option B).

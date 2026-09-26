@@ -8,8 +8,9 @@ import { HighlightEditor } from './HighlightEditor'
 import { HighlightToolbar } from './HighlightToolbar'
 import { HighlightHoverCard } from './HighlightHoverCard'
 import { useHoverCard } from './useHoverCard'
+import { PinnedComments } from './PinnedComments'
 import { useHighlights } from './useHighlights'
-import { selectionToPageRects, type Box } from './geometry'
+import { highlightBounds, selectionToPageRects, toScreenBox, type Box } from './geometry'
 import { usePinchZoom } from './usePinchZoom'
 import { stepZoom, MAX_ZOOM, MIN_ZOOM } from './zoom'
 
@@ -60,6 +61,8 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   const { zoom, renderZoom, zoomTo } = usePinchZoom(scrollRef)
   const [paneWidth, setPaneWidth] = useState(0)
   const hoverCard = useHoverCard()
+  // Comments pinned open. Not saved: pins are a working state, so a reopened reading starts clear.
+  const [pinnedIds, setPinnedIds] = useState<string[]>([])
   const restored = useRef(false)
 
   useEffect(() => {
@@ -172,12 +175,31 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   const hovered = hoverCard.shown
   const hoveredHighlight = hovered ? highlights.find((h) => h.id === hovered.id) : undefined
 
+  // Pinned cards whose highlight still has a comment. The one open in the editor steps aside.
+  const pinned = pinnedIds
+    .map((id) => highlights.find((h) => h.id === id))
+    .filter((h): h is Highlight => !!h && !!h.comment.trim() && h.id !== active?.id)
+
+  const pin = (id: string): void => {
+    hoverCard.hide()
+    setPinnedIds((ids) => (ids.includes(id) ? ids : [...ids, id]))
+  }
+  const unpin = (id: string): void => setPinnedIds((ids) => ids.filter((i) => i !== id))
+
   const openEditor = (id: string, anchor: { x: number; y: number }): void => {
     const pane = scrollRef.current?.getBoundingClientRect()
     if (!pane) return
     hoverCard.hide()
     setPending(null)
     setActive({ id, anchor, pane })
+  }
+
+  // Opens the editor just below the highlight, as clicking it would.
+  const openEditorBelow = (h: Highlight): void => {
+    const page = scrollRef.current?.querySelector(`[data-page="${h.page}"]`)
+    if (!page) return
+    const box = toScreenBox(highlightBounds(h.rects), page.getBoundingClientRect())
+    openEditor(h.id, { x: box.left + box.width / 2, y: box.top + box.height })
   }
 
   const jumpTo = (h: Highlight): void => {
@@ -253,7 +275,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
       >
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         {/* w-max: when zoomed in past the pane's width, the pages scroll sideways. */}
-        <div className="w-max min-w-full">
+        <div className="relative w-max min-w-full">
           {file && (
             <Document
               file={file}
@@ -282,14 +304,23 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
                     onHighlightClick={openEditor}
                     onHover={(hit) => {
                       const pane = scrollRef.current?.getBoundingClientRect()
-                      hoverCard.hover(
-                        hit && pane && !pending && !active ? { ...hit, pane, zoom } : null
-                      )
+                      // A pinned highlight already shows its card.
+                      const show = hit && pane && !pending && !active && !pinnedIds.includes(hit.id)
+                      hoverCard.hover(show ? { ...hit, pane, zoom } : null)
                     }}
                   />
                 ))}
             </Document>
           )}
+          <PinnedComments
+            highlights={pinned}
+            layoutKey={`${pageWidth}:${pageSizes.length}`}
+            onUnpin={unpin}
+            onOpen={(id) => {
+              const h = highlights.find((x) => x.id === id)
+              if (h) openEditorBelow(h)
+            }}
+          />
         </div>
       </div>
 
@@ -301,6 +332,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
           pane={hovered.pane}
           onEnter={hoverCard.enterCard}
           onLeave={hoverCard.leaveCard}
+          onPin={() => pin(hovered.id)}
           onClick={() =>
             openEditor(hovered.id, {
               x: hovered.box.left + hovered.box.width / 2,
