@@ -151,6 +151,12 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Save on close:** closing the window or ⌘Q waits (at most 2 s) for the UI to save pending note edits (`src/main/closeGuard.ts`).
 - **Tip:** a module linked to a folder outside the Obsidian vault works fine, but its notes won't show in Obsidian.
 
+**Reading pane rework (2026-09-26)**, before Phase 3, after daily use.
+
+- **Pinch-to-zoom:** a trackpad pinch zooms around the spot under your fingers, from 50 % to 400 % of fit-width. The −/+ buttons step between presets around the middle of the view, and clicking the % resets to fit width.
+- **Completely smooth (reworked after testing):** the first version scaled the pages with CSS while pinching, then re-laid them out when you let go. Page gaps and padding scaled in the preview but not in the real layout, so the view jumped at the redraw. Now every frame of a pinch lays the pages out at their true size, and each page stretches its old drawing until you let go (`usePinchZoom.ts`, `useCanvasBackdrop.ts`). The redraw then only sharpens the pixels and never changes the layout. The `pinch-zoom` check measures 0 px of movement through the redraw.
+- **Memory:** very large zoomed pages get a lower canvas pixel ratio (the pdf.js limit of 2²⁵ pixels).
+
 **Git routine (2026-09-23)**
 
 - **Approval:** Claude asks before every commit.

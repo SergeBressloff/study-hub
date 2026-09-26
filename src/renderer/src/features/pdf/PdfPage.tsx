@@ -3,11 +3,16 @@ import { Page } from 'react-pdf'
 import type { Highlight, PageRect } from '@shared/types'
 import { HIGHLIGHT_CLASSES } from './colors'
 import { dragToPageRect } from './geometry'
+import { canvasPixelRatio } from './zoom'
+import { useCanvasBackdrop } from './useCanvasBackdrop'
 
 export interface PdfPageProps {
   pageNumber: number
+  /** The page's size on screen. */
   width: number
   height: number
+  /** The width to draw the page at. It lags behind `width` during a pinch (see usePinchZoom). */
+  renderWidth: number
   highlights: Highlight[]
   activeId: string | null
   areaMode: boolean
@@ -21,13 +26,15 @@ export interface PdfPageProps {
  * near the screen, so long readings stay fast. Until then it's an empty box of the right size.
  */
 export function PdfPage(props: PdfPageProps): React.JSX.Element {
-  const { pageNumber, width, height, highlights, activeId, areaMode } = props
+  const { pageNumber, width, height, renderWidth, highlights, activeId, areaMode } = props
   const ref = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(false)
   // The drag lives in a ref so pointer handlers always see the latest position, and in
   // state so the dashed box re-renders.
   const dragRef = useRef<{ start: Point; end: Point; page: DOMRect } | null>(null)
   const [dragRect, setDragRect] = useState<PageRect | null>(null)
+  const backdropRef = useRef<HTMLCanvasElement>(null)
+  const { onRenderSuccess, reset } = useCanvasBackdrop(ref, backdropRef, width)
 
   useEffect(() => {
     const el = ref.current
@@ -38,6 +45,11 @@ export function PdfPage(props: PdfPageProps): React.JSX.Element {
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
+
+  // A page scrolled far away drops its canvas, so drop the backdrop too.
+  useEffect(() => {
+    if (!near) reset()
+  }, [near, reset])
 
   const pageBox = (): DOMRect => ref.current!.getBoundingClientRect()
 
@@ -59,13 +71,29 @@ export function PdfPage(props: PdfPageProps): React.JSX.Element {
     <div
       ref={ref}
       data-page={pageNumber}
-      className="relative mx-auto mb-4 bg-white shadow-sm ring-1 ring-neutral-200 dark:bg-white dark:ring-neutral-700"
+      className="relative mx-auto mb-4 overflow-hidden bg-white shadow-sm ring-1 ring-neutral-200 dark:bg-white dark:ring-neutral-700"
       style={{ width, height }}
       onClick={handleClick}
     >
       {near && (
-        <Page pageNumber={pageNumber} width={width} renderAnnotationLayer={false} loading={null} />
+        <Page
+          pageNumber={pageNumber}
+          width={renderWidth}
+          devicePixelRatio={canvasPixelRatio(
+            renderWidth,
+            (renderWidth * height) / width,
+            window.devicePixelRatio
+          )}
+          renderAnnotationLayer={false}
+          loading={null}
+          onRenderSuccess={onRenderSuccess}
+        />
       )}
+      {/* Covers the drawing while it doesn't match the page's size (see useCanvasBackdrop). */}
+      <canvas
+        ref={backdropRef}
+        className="pointer-events-none invisible absolute inset-0 z-[2] h-full w-full"
+      />
 
       <div className="pointer-events-none absolute inset-0 z-[3] mix-blend-multiply">
         {highlights.map((h) =>

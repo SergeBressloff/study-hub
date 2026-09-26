@@ -7,6 +7,8 @@ import { HighlightList } from './HighlightList'
 import { HighlightPopover } from './HighlightPopover'
 import { useHighlights } from './useHighlights'
 import { selectionToPageRects } from './geometry'
+import { usePinchZoom } from './usePinchZoom'
+import { stepZoom, MAX_ZOOM, MIN_ZOOM } from './zoom'
 
 export interface ReadingPaneProps {
   reading: Reading | null
@@ -35,14 +37,11 @@ interface Pending {
   anchor: { x: number; y: number }
 }
 
-const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2]
-
 function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
   const { highlights, create, update, remove } = useHighlights(reading.id)
   const [file, setFile] = useState<{ data: Uint8Array } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pageSizes, setPageSizes] = useState<{ width: number; height: number }[]>([])
-  const [zoom, setZoom] = useState(1)
   const [areaMode, setAreaMode] = useState(false)
   const [showList, setShowList] = useState(true)
   const [currentPage, setCurrentPage] = useState(reading.lastPage)
@@ -51,6 +50,7 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
     null
   )
   const scrollRef = useRef<HTMLDivElement>(null)
+  const { zoom, renderZoom, zoomTo } = usePinchZoom(scrollRef)
   const [paneWidth, setPaneWidth] = useState(0)
   const restored = useRef(false)
 
@@ -79,7 +79,8 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
     setPageSizes(sizes)
   }, [])
 
-  const pageWidth = Math.max(200, (paneWidth - 32) * zoom)
+  const fitWidth = paneWidth - 32
+  const pageWidth = Math.max(200, fitWidth * zoom)
 
   // Scrolls so that `fraction` of the way down the page sits near the top, with some context above.
   const scrollToPage = useCallback((page: number, fraction = 0, smooth = false) => {
@@ -184,19 +185,23 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
         </span>
         <button
           className={button}
-          disabled={zoom <= ZOOMS[0]}
-          onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) - 1])}
+          disabled={zoom <= MIN_ZOOM}
+          onClick={() => zoomTo(stepZoom(zoom, -1))}
           title="Zoom out"
         >
           −
         </button>
-        <span className="w-10 text-center text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
+        <button
+          className="w-11 rounded py-1 text-center text-xs text-neutral-500 tabular-nums hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-700"
+          onClick={() => zoomTo(1)}
+          title="Fit width (pinch the trackpad to zoom)"
+        >
           {Math.round(zoom * 100)}%
-        </span>
+        </button>
         <button
           className={button}
-          disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
-          onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) + 1])}
+          disabled={zoom >= MAX_ZOOM}
+          onClick={() => zoomTo(stepZoom(zoom, 1))}
           title="Zoom in"
         >
           +
@@ -225,35 +230,39 @@ function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
           className="relative min-w-0 flex-1 overflow-auto bg-neutral-100 px-4 py-4 dark:bg-neutral-950"
         >
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          {file && (
-            <Document
-              file={file}
-              options={PDF_OPTIONS}
-              onLoadSuccess={onLoad}
-              onLoadError={(e) => setError(e.message)}
-              loading={<p className="text-sm text-neutral-500 dark:text-neutral-400">Loading…</p>}
-            >
-              {pageWidth > 0 &&
-                pageSizes.map((size, i) => (
-                  <PdfPage
-                    key={i + 1}
-                    pageNumber={i + 1}
-                    width={pageWidth}
-                    height={(pageWidth * size.height) / size.width}
-                    highlights={highlightsByPage.get(i + 1) ?? []}
-                    activeId={active?.id ?? null}
-                    areaMode={areaMode}
-                    onArea={(page, rect, anchor) =>
-                      setPending({ kind: 'area', page, rects: [rect], text: '', anchor })
-                    }
-                    onHighlightClick={(id, anchor) => {
-                      setPending(null)
-                      setActive({ id, anchor })
-                    }}
-                  />
-                ))}
-            </Document>
-          )}
+          {/* w-max: when zoomed in past the pane's width, the pages scroll sideways. */}
+          <div className="w-max min-w-full">
+            {file && (
+              <Document
+                file={file}
+                options={PDF_OPTIONS}
+                onLoadSuccess={onLoad}
+                onLoadError={(e) => setError(e.message)}
+                loading={<p className="text-sm text-neutral-500 dark:text-neutral-400">Loading…</p>}
+              >
+                {pageWidth > 0 &&
+                  pageSizes.map((size, i) => (
+                    <PdfPage
+                      key={i + 1}
+                      pageNumber={i + 1}
+                      width={pageWidth}
+                      renderWidth={Math.max(200, fitWidth * renderZoom)}
+                      height={(pageWidth * size.height) / size.width}
+                      highlights={highlightsByPage.get(i + 1) ?? []}
+                      activeId={active?.id ?? null}
+                      areaMode={areaMode}
+                      onArea={(page, rect, anchor) =>
+                        setPending({ kind: 'area', page, rects: [rect], text: '', anchor })
+                      }
+                      onHighlightClick={(id, anchor) => {
+                        setPending(null)
+                        setActive({ id, anchor })
+                      }}
+                    />
+                  ))}
+              </Document>
+            )}
+          </div>
         </div>
 
         {showList && (
