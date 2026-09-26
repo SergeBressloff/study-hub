@@ -13,7 +13,7 @@ The code lives in this repo. `CLAUDE.md` covers architecture and conventions. Th
 - **PDF:** `react-pdf` (pdf.js) for rendering. Text and area highlights are our own layer on top (see the Phase 1 decisions).
 - **Notes:** CodeMirror 6 or TipTap. Notes are plain `.md` files in a folder you choose, which can be your Obsidian vault, so nothing gets locked in.
 - **App data** (tasks, stages, highlights, model settings): SQLite via Node's built-in `node:sqlite`, with plain SQL and numbered migrations (see the Phase 1 decisions).
-- **Models:** Vercel AI SDK (`ai`, `@ai-sdk/anthropic`, the Ollama provider). One `ModelRouter` picks a model from each task's privacy, cost and quality profile.
+- **Models:** the official Anthropic SDK (`@anthropic-ai/sdk`) for Claude and Ollama's client for Gemma, behind a small adapter of our own (changed from the Vercel AI SDK at the Phase 3 plan). One `ModelRouter` picks a model from each task's privacy, cost and quality profile.
 - **Agent tools:** in-app tools (read the PDF and its highlights, edit notes, create or update tasks) plus MCP servers through `@modelcontextprotocol/sdk`.
 - **Integrations:** Google Calendar API (OAuth), `docx` and `pptxgenjs` for exporting to Word and PowerPoint, and Google Docs later.
 
@@ -88,7 +88,7 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
 - [x] **Phase 0 — Foundations** (done 2026-09-23)
 - [x] **Phase 1 — Workspace + PDF reader** (done 2026-09-23)
 - [x] **Phase 2 — Notes alongside the reading** (done 2026-09-23)
-- [ ] Phase 3 — Models + agent ← next
+- [ ] Phase 3 — Models + agent ← in progress (plan settled 2026-09-26)
 - [ ] Phase 4 — Tasks & time management
 - [ ] Phase 5 — Deliverables & practice
 - [ ] Phase 6 — MCP integrations
@@ -201,3 +201,16 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 
 - **Picking a highlight in "Highlights ▾"** scrolls to it and then opens its editor, as clicking it on the page would.
 - **Each row has a trash button** (shown on hover) that deletes the highlight with no confirmation, like the editor's. The list stays open, to delete several. This also reaches highlights hidden under others, which clicking on the page can't.
+
+**Phase 3 plan (2026-09-26)**
+
+- **SDKs:** the official Anthropic SDK for Claude and Ollama's client for Gemma, behind our own small provider interface in `src/main/agent/`. This replaces the Vercel AI SDK. It keeps Claude's own features: it reads the PDF itself, cites pages, and caches repeated context.
+- **Default Claude model: Sonnet 5.** It can be switched per chat and per action. The model list comes from the API (checked when the key is tested), so it isn't hardcoded.
+- **API key:** encrypted with `safeStorage` (its key lives in the macOS Keychain), stored in the database and never returned over IPC.
+- **Context:** Claude gets the PDF file itself (cached, with page citations that jump to the page). Gemma gets the reading's text, extracted once with pdf.js and kept in SQLite. Both get the highlights with their comments, the current page and the reading's note.
+- **Chat history is saved per reading** in SQLite, with "New chat" to start fresh.
+- **Local-only modules:** a per-module flag. The router never sends that module's readings or notes to Claude, and tests check it.
+- **The agent never writes notes by itself.** Drafts come with an "Insert into note" button, so the vault safeguards and "notes are for your thoughts" still hold.
+- **Per-task model switch:** tasks arrive in Phase 4, so for now each action (summarise, check notes, quiz) has its own default model in Settings.
+- **Slices, one branch each:** `feat/model-settings` (Settings, key, Ollama detection) → `feat/agent-chat` (adapters, router, streaming, chat UI) → `feat/agent-context` (PDF, highlights and note in context, citations) → `feat/agent-actions` (summarise, check notes, quiz, insert into note) → learning (`/add-agent-tool` skill, prompt-review subagent). There's a design checkpoint after `feat/agent-chat`.
+- **Setup for the user:** an Anthropic Console API key, and Ollama installed with a Gemma model pulled.
