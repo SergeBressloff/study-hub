@@ -12,6 +12,7 @@ import type {
   NoteWriteResult,
   Reading
 } from './types'
+import type { KeyCheck, ModelsStatus, Provider } from './models'
 
 /**
  * Every IPC channel between the renderer and the main process, with its arguments and result.
@@ -61,6 +62,15 @@ export interface IpcContract {
   'notes:openForReading': (readingId: string) => NoteContent
   /** Watches this module's notes folder for outside changes (null stops watching). */
   'notes:watch': (moduleId: string | null) => void
+
+  /** The Claude key's state (never the key itself), the model lists and each default. Checks Ollama live. */
+  'models:status': () => ModelsStatus
+  /** Checks a pasted Claude API key and saves it (encrypted) only if Anthropic accepts it. */
+  'models:saveClaudeKey': (key: string) => KeyCheck
+  /** Checks the saved key again and refreshes the list of Claude models. */
+  'models:checkClaudeKey': () => KeyCheck
+  'models:removeClaudeKey': () => void
+  'models:setDefault': (provider: Provider, modelId: string) => void
 
   /** Answers `app:beforeClose`: unsaved work is saved, so the window can close. */
   'app:readyToClose': () => void

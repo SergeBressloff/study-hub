@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { BrowserWindow, dialog, ipcMain, safeStorage } from 'electron'
 import type { DatabaseSync } from 'node:sqlite'
 import type { IpcChannel, IpcContract, IpcEvent, IpcEvents } from '@shared/ipc'
 import * as repo from './db/repo'
@@ -7,6 +7,10 @@ import * as modules from './modules'
 import * as notes from './notes'
 import { readyToClose } from './closeGuard'
 import { devPickedFolder } from './devHooks'
+import type { Cipher } from './secrets'
+import * as models from './agent/models'
+import { describeKeyError, listClaudeModels } from './agent/anthropic'
+import { checkOllama } from './agent/ollama'
 
 type Handlers = {
   [C in IpcChannel]: (
@@ -17,6 +21,20 @@ type Handlers = {
 /** Sends an event to every window. */
 function emit<E extends IpcEvent>(event: E, ...args: Parameters<IpcEvents[E]>): void {
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send(event, ...args)
+}
+
+/** Electron's safeStorage encrypts with a key it keeps in the macOS Keychain. */
+const keychainCipher: Cipher = {
+  isAvailable: () => safeStorage.isEncryptionAvailable(),
+  encrypt: (plain) => safeStorage.encryptString(plain),
+  decrypt: (data) => safeStorage.decryptString(data)
+}
+
+const modelSources: models.ModelSources = {
+  cipher: keychainCipher,
+  listClaudeModels,
+  describeKeyError,
+  checkOllama
 }
 
 export interface AppFolders {
@@ -105,6 +123,12 @@ export function registerIpc(db: DatabaseSync, { libraryDir, notesRoot }: AppFold
           )
         : () => {}
     },
+
+    'models:status': () => models.modelsStatus(db, modelSources),
+    'models:saveClaudeKey': (key) => models.saveClaudeKey(db, modelSources, key),
+    'models:checkClaudeKey': () => models.checkClaudeKey(db, modelSources),
+    'models:removeClaudeKey': () => models.removeClaudeKey(db),
+    'models:setDefault': (provider, modelId) => models.setDefaultModel(db, provider, modelId),
 
     'app:readyToClose': readyToClose
   }

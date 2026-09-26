@@ -33,6 +33,7 @@ If `$CLAUDE_JOB_DIR` isn't set, save to a temporary folder instead.
   - `notes-close` types and closes the window at once. There's no screenshot: check that "Typed just before closing" is in `<work folder>/vault/Term 3/Public Policy/Reading notes/*.md`.
   - `notes-live-preview` types headings and bold/italic/strike/code, checks their marks are hidden away from the cursor and come back on the cursor's line, and that the file on disk keeps them.
   - `notes-conflict` types, then changes the note on disk before the autosave runs. The conflict banner should appear and the file on disk must keep the outside edit.
+  - `settings` opens Settings with ⌘, and saves a wrong Claude key. Anthropic must reject it (this needs the internet), the dialog must say why and the key must not be saved. It then reopens Settings from the Library pane's button. The screenshot shows the error and the Ollama status.
 - `<theme>` is `light`, `dark` or `system`. For visual changes, check both `light` and `dark`: every colour needs a `dark:` variant.
 
 Then **Read the PNG** and look at it. The terminal output shows the flow's return value, any `[page error]` or `[page warning]` lines from the renderer, and the work folder.

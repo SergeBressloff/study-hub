@@ -10,6 +10,7 @@ import { ImportDialog } from './ImportDialog'
 export interface LibraryPaneProps {
   openReading: Reading | null
   onOpenReading: (reading: Reading | null) => void
+  onOpenSettings: () => void
 }
 
 type Dialog =
@@ -19,7 +20,11 @@ type Dialog =
   | { kind: 'delete'; module: Module; readings: number }
 
 /** Sidebar: modules (grouped), each module's readings, and adding, editing and importing modules. */
-export function LibraryPane({ openReading, onOpenReading }: LibraryPaneProps): React.JSX.Element {
+export function LibraryPane({
+  openReading,
+  onOpenReading,
+  onOpenSettings
+}: LibraryPaneProps): React.JSX.Element {
   const [modules, setModules] = useState<Module[]>([])
   const [expanded, setExpanded] = useState<string | null>(null)
   const [readings, setReadings] = useState<Record<string, Reading[]>>({})
@@ -206,6 +211,16 @@ export function LibraryPane({ openReading, onOpenReading }: LibraryPaneProps): R
           </section>
         ))}
       </nav>
+
+      <div className="border-t border-neutral-200 px-2 py-1.5 dark:border-neutral-800">
+        <button
+          onClick={onOpenSettings}
+          title="Settings (⌘,)"
+          className="flex items-center gap-1.5 rounded px-1.5 py-1 text-xs text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+        >
+          <span className="text-sm leading-none">⚙︎</span> Settings
+        </button>
+      </div>
 
       {menu && <Menu at={menu.at} items={menu.items} onClose={() => setMenu(null)} />}
 
