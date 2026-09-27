@@ -4,11 +4,13 @@
 
 /** What the model can see of the reading itself. */
 export type ReadingAccess =
-  /** Claude, until it gets the PDF itself. */
-  | { kind: 'none' }
+  /** Claude, with the PDF attached at the start of the chat. */
+  | { kind: 'pdf' }
+  /** Claude, with the text attached as a document, one block per page (`from`–`to` in full). */
+  | { kind: 'document'; from: number; to: number; pageCount: number }
   /** A local model, with pages `from`–`to` of the reading's text in the system prompt. */
   | { kind: 'text'; from: number; to: number; pageCount: number }
-  /** A local model, when the PDF has no text (`scanned`) or its text couldn't be read. */
+  /** The PDF has no text (`scanned`) or couldn't be read, and can't go to Claude whole. */
   | { kind: 'unreadable'; scanned: boolean }
 
 export interface PromptInfo {
@@ -20,21 +22,27 @@ export interface PromptInfo {
 const CANT_READ =
   'When a question depends on what it says, say so plainly, and answer from general knowledge only where you can, making clear that you’re doing that.'
 
+const CITE =
+  'Citations are turned on: cite the passages you draw on, so the student can jump to the page.'
+
+/** Says which pages the model has, when a long reading doesn't fit whole. */
+const partial = (from: number, to: number, pageCount: number, rest: string): string =>
+  from === 1 && to === pageCount
+    ? ''
+    : ` It’s too long to include in full, so you have pages ${from}–${to} of ${pageCount}, around where the student is reading${rest}. If a question needs other pages, say which, and suggest the student goes to them and asks again.`
+
 function accessLines(access: ReadingAccess): string {
   switch (access.kind) {
-    case 'none':
-      return `You can’t see the reading’s text yet. ${CANT_READ}`
+    case 'pdf':
+      return `The reading is attached as a PDF at the start of the chat, so you can read its text and see its pages. ${CITE}`
+    case 'document':
+      return `The reading’s text is attached as a document at the start of the chat, one block per page. Its figures and images aren’t included.${partial(access.from, access.to, access.pageCount, ', and the other pages say "(left out to fit)"')} ${CITE}`
     case 'unreadable':
       return access.scanned
         ? `The reading has no text layer (it’s probably a scan), so you can’t read it. ${CANT_READ}`
         : `The reading’s text couldn’t be read from its PDF, so you can’t see it. ${CANT_READ}`
-    case 'text': {
-      const part =
-        access.from === 1 && access.to === access.pageCount
-          ? ''
-          : ` It’s too long to include in full, so you have pages ${access.from}–${access.to} of ${access.pageCount}, around where the student is reading. If a question needs other pages, say which, and suggest the student goes to them and asks again.`
-      return `The reading’s text is below, inside <reading> tags, with each page marked like [Page 12]. Its figures and images aren’t included.${part} When you draw on the reading, cite the page in brackets, like (p. 12), so the student can jump to it.`
-    }
+    case 'text':
+      return `The reading’s text is below, inside <reading> tags, with each page marked like [Page 12]. Its figures and images aren’t included.${partial(access.from, access.to, access.pageCount, '')} When you draw on the reading, cite the page in brackets, like (p. 12), so the student can jump to it.`
   }
 }
 

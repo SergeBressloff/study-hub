@@ -17,9 +17,10 @@ import {
   type PageWindow,
   type StudyContext
 } from './context'
+import { readingForClaude } from './document'
 import { LOCAL_CONTEXT_TOKENS } from './ollama'
 import { chatSystemPrompt, type ReadingAccess } from './prompts'
-import type { ChatProvider, Turn } from './providers'
+import type { ChatProvider, ReadingDocument, Turn } from './providers'
 
 // Agent chat: saves the question, streams the answer from the routed model and saves it.
 // Answers stream to the UI as `agent:thinking`, `agent:delta` and `agent:done` events.
@@ -31,6 +32,8 @@ export interface ChatDeps {
   readNote(readingId: string): NoteContent | null
   /** The reading's text, one string per page. Throws if the PDF can't be read. */
   pageTexts(readingId: string): Promise<string[]>
+  /** The reading's PDF from the library. Throws if it's missing. */
+  readingFile(readingId: string): Uint8Array
   provider(provider: Provider): ChatProvider
   describeError(provider: Provider, err: unknown): string
   emit: {
@@ -43,7 +46,7 @@ export interface ChatDeps {
 /** Answers still streaming, so Stop can abort them. */
 const running = new Map<string, AbortController>()
 
-/** The pages each chat last gave a local model, kept while the student reads inside them. */
+/** The pages each chat last sent as text, kept while the student reads inside them. */
 const pageWindows = new Map<string, PageWindow>()
 
 const toTurn = (m: repo.StoredMessage): Turn => ({
@@ -153,28 +156,50 @@ interface AnswerJob {
   controller: AbortController
 }
 
+/** The reading's text, or null if it can't be extracted (the model is told it can't see it). */
+async function pagesOrNull(deps: ChatDeps, readingId: string): Promise<string[] | null> {
+  try {
+    return await deps.pageTexts(readingId)
+  } catch {
+    return null
+  }
+}
+
 /**
- * The system prompt and turns for the job's model. Claude gets the chat as saved, with each
- * question's snapshot. A local model gets the reading's text and the study context in the system
- * prompt, then as much of the recent chat as fits, with the current page on the latest question.
+ * The system prompt, turns and document for the job's model. Claude gets the reading as a
+ * document and the chat as saved, with each question's snapshot. A local model gets the
+ * reading's text and the study context in the system prompt, then as much of the recent chat as
+ * fits, with the current page on the latest question.
  */
 async function buildRequest(
   deps: ChatDeps,
   job: AnswerJob
-): Promise<{ system: string; turns: Turn[] }> {
+): Promise<{ system: string; turns: Turn[]; document: ReadingDocument | null }> {
+  const pages = await pagesOrNull(deps, job.readingId)
+
   if (job.provider === 'claude') {
+    let pdf: Uint8Array | null = null
+    try {
+      pdf = deps.readingFile(job.readingId)
+    } catch {
+      // The PDF is missing from the library: Claude gets its saved text, if there is any.
+    }
+    const reading = readingForClaude({
+      title: job.info.title,
+      model: job.model,
+      pdf,
+      pages,
+      page: job.study.page,
+      previous: pageWindows.get(job.chatId) ?? null
+    })
+    if (reading.window) pageWindows.set(job.chatId, reading.window)
     return {
-      system: chatSystemPrompt({ ...job.info, access: { kind: 'none' } }),
-      turns: job.turns
+      system: chatSystemPrompt({ ...job.info, access: reading.access }),
+      turns: job.turns,
+      document: reading.document
     }
   }
 
-  let pages: string[] | null = null
-  try {
-    pages = await deps.pageTexts(job.readingId)
-  } catch {
-    // An unreadable PDF: the model is told it can't see the reading, and works from the rest.
-  }
   const window =
     pages && pickPages(pages, job.study.page, LOCAL_BUDGET.pages, pageWindows.get(job.chatId))
   if (window) pageWindows.set(job.chatId, window)
@@ -196,7 +221,7 @@ async function buildRequest(
     context: i === last ? localPageContext(job.study.page) : null
   }))
   const budget = LOCAL_CONTEXT_TOKENS - LOCAL_BUDGET.answer - estimateTokens(system)
-  return { system, turns: recentTurns(turns, budget) }
+  return { system, turns: recentTurns(turns, budget), document: null }
 }
 
 async function answer(db: DatabaseSync, deps: ChatDeps, job: AnswerJob): Promise<void> {
@@ -213,12 +238,13 @@ async function answer(db: DatabaseSync, deps: ChatDeps, job: AnswerJob): Promise
     contextState: null
   }
   try {
-    const { system, turns } = await buildRequest(deps, job)
+    const { system, turns, document } = await buildRequest(deps, job)
     if (controller.signal.aborted) throw new Error('Stopped')
     const result = await deps.provider(provider).stream({
       model,
       system,
       turns,
+      document,
       signal: controller.signal,
       onThinking: () => deps.emit.thinking(runId),
       onText: (delta) => {

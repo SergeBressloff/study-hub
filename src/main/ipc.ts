@@ -71,6 +71,7 @@ export function registerIpc(db: DatabaseSync, { libraryDir, notesRoot }: AppFold
       return reading && notes.readReadingNote(db, notesDir(reading.moduleId), readingId)
     },
     pageTexts: (readingId) => readingPageTexts(db, libraryDir, readingId),
+    readingFile: (readingId) => readReadingFile(db, libraryDir, readingId),
     provider: (provider) => {
       if (fakeAgent()) return fakeChatProvider()
       if (provider === 'local') return ollamaProvider()

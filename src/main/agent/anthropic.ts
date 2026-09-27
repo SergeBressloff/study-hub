@@ -44,15 +44,16 @@ const MAX_OUTPUT_TOKENS = 64_000
 export function claudeProvider(apiKey: string): ChatProvider {
   const anthropic = new Anthropic({ apiKey, maxRetries: 2 })
   return {
-    async stream({ model, system, turns, signal, onThinking, onText }) {
+    async stream({ model, system, turns, document, signal, onThinking, onText }) {
       const stream = anthropic.messages.stream(
         {
           model,
           max_tokens: MAX_OUTPUT_TOKENS,
           system,
-          messages: toClaudeMessages(turns, model),
+          messages: toClaudeMessages(turns, model, document),
           // Caches everything up to the latest message, so each follow-up question only
-          // pays full price for what's new.
+          // pays full price for what's new. The reading has its own breakpoint too
+          // (`documentBlock`).
           cache_control: { type: 'ephemeral' }
         },
         { signal }

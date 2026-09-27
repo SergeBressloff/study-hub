@@ -52,6 +52,7 @@ const deps = (provider?: ChatProvider): ChatDeps => ({
     if (pages instanceof Error) throw pages
     return pages
   },
+  readingFile: () => new TextEncoder().encode('%PDF-1.4 test'),
   provider: () => provider ?? fakeProvider(asked),
   describeError: (_p, err) => `failed: ${(err as Error).message}`,
   emit: {
@@ -184,6 +185,23 @@ describe('sendMessage', () => {
     expect(repo.listMessages(db, chatId)[0].context).toBe(first)
   })
 
+  it('attaches the PDF for Claude, and tells it so', async () => {
+    const { chatId } = await ask({ text: 'Q1' })
+    await ask({ chatId, text: 'Q2' })
+    expect(asked[1].document).toEqual({
+      kind: 'pdf',
+      title: 'Hood',
+      base64: Buffer.from('%PDF-1.4 test').toString('base64')
+    })
+    expect(asked[1].system).toContain('attached as a PDF')
+    expect(asked[1].system).not.toContain('<reading>')
+  })
+
+  it('never gives a local model the document', async () => {
+    await ask({ provider: 'local' })
+    expect(asked[0].document).toBeNull()
+  })
+
   it('gives a local model the reading’s text, highlights and note, and the page last', async () => {
     note = { relPath: 'Reading notes/Hood.md', content: '# Hood\n\nNodality first', mtimeMs: 0 }
     const { chatId } = await ask({ provider: 'local', text: 'Q1', page: 2 })
@@ -233,11 +251,14 @@ describe('sendMessage', () => {
   })
 
   it('keeps the text so far when stopped', async () => {
+    let started: () => void = () => {}
+    const streaming = new Promise<void>((resolve) => (started = resolve))
     const slow: ChatProvider = {
       stream: (req) =>
         new Promise((_resolve, reject) => {
           req.onText('Partial answer')
           req.signal.addEventListener('abort', () => reject(new Error('aborted')))
+          started()
         })
     }
     const runId = randomUUID()
@@ -250,8 +271,25 @@ describe('sendMessage', () => {
       provider: 'claude',
       page: 1
     })
+    await streaming
     stopAnswer(runId)
     expect(await finished).toMatchObject({ text: 'Partial answer', status: 'stopped', error: null })
+  })
+
+  it('doesn’t start the answer if stopped while the reading is still being read', async () => {
+    const runId = randomUUID()
+    const finished = new Promise<ChatMessage>((resolve) => done.set(runId, resolve))
+    await sendMessage(db, deps(), {
+      runId,
+      readingId,
+      chatId: null,
+      text: 'Hi',
+      provider: 'claude',
+      page: 1
+    })
+    stopAnswer(runId)
+    expect(await finished).toMatchObject({ text: '', status: 'stopped' })
+    expect(asked).toEqual([])
   })
 
   it('saves a failed answer with a reason', async () => {

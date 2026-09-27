@@ -94,7 +94,7 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
   - [ ] `feat/agent-context` ← in progress: the PDF, highlights and note in context, with page citations (see "Agent context plan" and "Notes for `feat/agent-context`" below)
     - [x] 1. Each reading's page text, extracted once and kept in SQLite
     - [x] 2. The context builder, and Gemma's context budget
-    - [ ] 3. Claude gets the PDF itself, cached
+    - [x] 3. Claude gets the PDF itself, cached
     - [ ] 4. Clickable page citations
     - [ ] 5. Checks with the fake agent
   - [ ] `feat/agent-actions`: summarise, check notes, quiz me, insert into note, with a default model and thinking setting per action
@@ -245,6 +245,10 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Gemma's pages:** the whole reading when it fits, otherwise the pages around the current one. That window stays put while the student reads inside it, so the prompt's start doesn't change.
 - **Snapshots are saved with every question,** whichever model answers, so switching a chat to Claude later still replays the full context.
 - **Before each question, the agent pane saves pending note edits** (`saveAllNotes`), because the note is read from disk.
+- **Claude gets the PDF (step 3)** as a `document` block at the start of the chat's first question, with citations on and its own cache breakpoint, so it stays cached while the chat after it changes (`document.ts`, `documentBlock` in `providers.ts`). That's for PDFs up to 20 MB (a request can be 32 MB, and base64 adds a third) and 600 pages (100 on Haiku, whose context is 200k).
+- **A bigger PDF goes as its text:** a custom-content document with one block per page, so a citation's block index gives the page. Beyond 400k tokens (100k on Haiku), pages far from the student become "(left out to fit)", keeping each page at its index. A scan too big to send gets the "can't read it" prompt.
+- **Page text is extracted on a reading's first Claude question too,** to count its pages. It's saved, so this happens once.
+- **To check by hand with real Claude:** that `cacheReadTokens` goes up on follow-up questions (the usage line), and that a second question works after an answer with citations (Claude's own blocks, citations included, are sent back unchanged).
 - **Later, if needed:** the whole PDF is sent with every Claude question (fine for typical 1–10 MB readings). Anthropic's Files API could upload it once instead.
 
 **Notes for `feat/agent-context`** (working notes from the chat slice, not yet decided)
