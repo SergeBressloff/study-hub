@@ -1,7 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { chatTitle, type ChatMessage, type SendInput, type SendResult } from '@shared/chat'
+import {
+  chatTitle,
+  type ChatMessage,
+  type ContextQuery,
+  type ContextSummary,
+  type SendInput,
+  type SendResult
+} from '@shared/chat'
 import type { ModelsStatus, Provider } from '@shared/models'
-import type { NoteContent } from '@shared/types'
+import type { NoteContent, Reading } from '@shared/types'
 import { routeModel } from '@shared/router'
 import * as repo from '../db/repo'
 import {
@@ -9,17 +16,18 @@ import {
   estimateTokens,
   lastContextState,
   LOCAL_BUDGET,
+  localAccess,
   localPageContext,
   localStudyContext,
-  pickPages,
+  noteBody,
   readingBlock,
   recentTurns,
   type PageWindow,
   type StudyContext
 } from './context'
-import { readingForClaude } from './document'
+import { claudeAccess, readingForClaude } from './document'
 import { LOCAL_CONTEXT_TOKENS } from './ollama'
-import { chatSystemPrompt, type ReadingAccess } from './prompts'
+import { chatSystemPrompt } from './prompts'
 import type { ChatProvider, ReadingDocument, Turn } from './providers'
 
 // Agent chat: saves the question, streams the answer from the routed model and saves it.
@@ -34,6 +42,8 @@ export interface ChatDeps {
   pageTexts(readingId: string): Promise<string[]>
   /** The reading's PDF from the library. Throws if it's missing. */
   readingFile(readingId: string): Uint8Array
+  /** The size of the reading's PDF in bytes. Throws if it's missing. */
+  readingFileSize(readingId: string): number
   provider(provider: Provider): ChatProvider
   describeError(provider: Provider, err: unknown): string
   emit: {
@@ -88,19 +98,7 @@ export async function sendMessage(
   if (!chat || chat.readingId !== reading.id)
     return { ok: false, error: 'This chat no longer exists.' }
 
-  // What the student has in front of them. The note is read from disk, where the renderer has
-  // just saved any edits still waiting for their autosave.
-  let note: NoteContent | null = null
-  try {
-    note = deps.readNote(reading.id)
-  } catch {
-    // A missing notes folder shouldn't stop the chat: the agent is just told there's no note.
-  }
-  const study: StudyContext = {
-    page: Number.isInteger(input.page) && input.page >= 1 ? input.page : reading.lastPage,
-    highlights: repo.listHighlights(db, reading.id),
-    note: note && { relPath: note.relPath, content: note.content }
-  }
+  const study = gatherStudy(db, deps, reading, input.page)
   const snapshot = contextSnapshot(study, lastContextState(repo.listMessages(db, chat.id)))
 
   const question = repo.addMessage(db, {
@@ -135,6 +133,70 @@ export async function sendMessage(
     userMessage: repo.forUi(question),
     runId: input.runId,
     model: route.model
+  }
+}
+
+/**
+ * What the student has in front of them: the page, their highlights and their note. The note is
+ * read from disk, where the renderer saves any edits still waiting for their autosave before it
+ * sends a question.
+ */
+function gatherStudy(
+  db: DatabaseSync,
+  deps: ChatDeps,
+  reading: Reading,
+  page: number
+): StudyContext {
+  let note: NoteContent | null = null
+  try {
+    note = deps.readNote(reading.id)
+  } catch {
+    // A missing notes folder shouldn't stop the chat: the agent is just told there's no note.
+  }
+  return {
+    page: Number.isInteger(page) && page >= 1 ? page : reading.lastPage,
+    highlights: repo.listHighlights(db, reading.id),
+    note: note && { relPath: note.relPath, content: note.content }
+  }
+}
+
+/**
+ * What the agent would get with the next question, for the line above the question box. It
+ * makes the same decisions as a question does, without building the request.
+ */
+export async function describeContext(
+  db: DatabaseSync,
+  deps: ChatDeps,
+  q: ContextQuery
+): Promise<ContextSummary | null> {
+  const reading = repo.getReading(db, q.readingId)
+  const module = reading && repo.getModule(db, reading.moduleId)
+  if (!reading || !module) return null
+  const study = gatherStudy(db, deps, reading, q.page)
+  const pages = await pagesOrNull(deps, reading.id)
+  const previous = (q.chatId && pageWindows.get(q.chatId)) || null
+  let access
+  if (q.provider === 'claude' && !module.localOnly) {
+    let pdfSize: number | null = null
+    try {
+      pdfSize = deps.readingFileSize(reading.id)
+    } catch {
+      // Missing from the library: described as Claude would get it, from the saved text.
+    }
+    access = claudeAccess({ model: q.model, pdfSize, pages, page: study.page, previous }).access
+  } else {
+    access = localAccess(pages, study.page, previous).access
+  }
+  return {
+    reading:
+      access.kind === 'pdf'
+        ? { kind: 'pdf' }
+        : access.kind === 'unreadable'
+          ? { kind: 'none', scanned: access.scanned }
+          : { kind: 'text', from: access.from, to: access.to, pageCount: access.pageCount },
+    highlights: study.highlights.length,
+    note: study.note !== null && noteBody(study.note.content) !== '',
+    page: study.page
   }
 }
 
@@ -200,13 +262,8 @@ async function buildRequest(
     }
   }
 
-  const window =
-    pages && pickPages(pages, job.study.page, LOCAL_BUDGET.pages, pageWindows.get(job.chatId))
+  const { access, window } = localAccess(pages, job.study.page, pageWindows.get(job.chatId) ?? null)
   if (window) pageWindows.set(job.chatId, window)
-  const access: ReadingAccess =
-    pages && window
-      ? { kind: 'text', ...window, pageCount: pages.length }
-      : { kind: 'unreadable', scanned: pages !== null }
   const system = [
     chatSystemPrompt({ ...job.info, access }),
     pages && window ? readingBlock(pages, window, LOCAL_BUDGET.pages) : null,

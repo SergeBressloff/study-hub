@@ -96,7 +96,7 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
     - [x] 2. The context builder, and Gemma's context budget
     - [x] 3. Claude gets the PDF itself, cached
     - [x] 4. Clickable page citations
-    - [ ] 5. Checks with the fake agent
+    - [x] 5. Checks with the fake agent, and the "what the agent sees" line
   - [ ] `feat/agent-actions`: summarise, check notes, quiz me, insert into note, with a default model and thinking setting per action
   - [ ] Learning: the `/add-agent-tool` skill and a prompt-review subagent. Then the Phase 3 design checkpoint.
 - [ ] Phase 4 — Tasks & time management
@@ -251,6 +251,8 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **To check by hand with real Claude:** that `cacheReadTokens` goes up on follow-up questions (the usage line), and that a second question works after an answer with citations (Claude's own blocks, citations included, are sent back unchanged).
 - **Page citations are Markdown links to `#page=12`** (`src/shared/citations.ts`). Claude's citations become `[p. 12](#page=12 "cited passage")` after each cited passage, both while streaming (when the text block ends, since its citations can come after its text) and in the saved text (`claudeAnswerText`). References written as "(p. 12)" or "(pp. 12–14)", as Gemma is asked to cite, become links when shown. Answers sent on to another model carry plain "(p. 12)" instead.
 - **The agent pane shows citations as small chips.** Hovering a Claude chip shows the passage it cites. Clicking one scrolls the Reading pane to the page and outlines the page for a moment. `Workspace` passes the page from the Agent pane to the Reading pane (`goTo`).
+- **The "what the agent sees" line** sits just above the question box, e.g. `PDF · 7 highlights · note · p. 12`, with the full sentence as its tooltip. The main process works it out (`describeContext`, IPC `agent:context`) with the same decisions a question makes (`claudeAccess`, `localAccess`), without building the request. It refreshes when the page, model or chat changes, when the pointer enters the agent pane, and when the question box gets focus.
+- **The fake agent says what it was sent** in a last "Fake agent saw: …" line, which the `agent-context` check reads.
 - **Later, if needed:** the whole PDF is sent with every Claude question (fine for typical 1–10 MB readings). Anthropic's Files API could upload it once instead.
 
 **Notes for `feat/agent-context`** (working notes from the chat slice, not yet decided)

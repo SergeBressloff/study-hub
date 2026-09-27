@@ -24,11 +24,10 @@ export const textBudget = (model: string): number => (smallContext(model) ? 100_
 /** Stands in for a page's text outside the window, so each block stays at its page's index. */
 export const LEFT_OUT = '(left out to fit)'
 
-export interface ClaudeReadingInput {
-  title: string
+export interface ClaudeAccessInput {
   model: string
-  /** The PDF, or null if it couldn't be read from the library. */
-  pdf: Uint8Array | null
+  /** The PDF's size in bytes, or null if it couldn't be read from the library. */
+  pdfSize: number | null
   /** The reading's text, one string per page, or null if it couldn't be extracted. */
   pages: string[] | null
   /** The page the student is on. */
@@ -37,32 +36,47 @@ export interface ClaudeReadingInput {
   previous: PageWindow | null
 }
 
+/**
+ * Decides what Claude gets of the reading: the PDF, its text, or nothing it can read. `window`
+ * is the pages that have their text, when the reading goes as text.
+ */
+export function claudeAccess(input: ClaudeAccessInput): {
+  access: ReadingAccess
+  window: PageWindow | null
+} {
+  const { model, pdfSize, pages } = input
+  const pdfFits =
+    pdfSize !== null &&
+    pdfSize <= MAX_PDF_BYTES &&
+    (pages === null || pages.length <= pdfPageLimit(model))
+  if (pdfFits) return { access: { kind: 'pdf' }, window: null }
+  const window = pages && pickPages(pages, input.page, textBudget(model), input.previous)
+  if (!pages || !window)
+    return { access: { kind: 'unreadable', scanned: pages !== null }, window: null }
+  return { access: { kind: 'document', ...window, pageCount: pages.length }, window }
+}
+
+export interface ClaudeReadingInput extends Omit<ClaudeAccessInput, 'pdfSize'> {
+  title: string
+  /** The PDF, or null if it couldn't be read from the library. */
+  pdf: Uint8Array | null
+}
+
 export interface ClaudeReading {
   document: ReadingDocument | null
   access: ReadingAccess
-  /** The pages that have their text, when the reading goes as text. */
   window: PageWindow | null
 }
 
-/** Decides what Claude gets of the reading: the PDF, its text, or nothing it can read. */
+/** What Claude gets of the reading (see `claudeAccess`), with the document to attach. */
 export function readingForClaude(input: ClaudeReadingInput): ClaudeReading {
-  const { title, model, pdf, pages } = input
-  const pdfFits =
-    pdf !== null &&
-    pdf.length <= MAX_PDF_BYTES &&
-    (pages === null || pages.length <= pdfPageLimit(model))
-  if (pdfFits) {
-    return {
-      document: { kind: 'pdf', title, base64: Buffer.from(pdf).toString('base64') },
-      access: { kind: 'pdf' },
-      window: null
-    }
+  const { title, pdf, pages } = input
+  const { access, window } = claudeAccess({ ...input, pdfSize: pdf?.length ?? null })
+  if (access.kind === 'pdf' && pdf) {
+    const base64 = Buffer.from(pdf).toString('base64')
+    return { document: { kind: 'pdf', title, base64 }, access, window }
   }
-
-  const window = pages && pickPages(pages, input.page, textBudget(model), input.previous)
-  if (!pages || !window) {
-    return { document: null, access: { kind: 'unreadable', scanned: pages !== null }, window: null }
-  }
+  if (access.kind !== 'document' || !pages || !window) return { document: null, access, window }
   return {
     document: {
       kind: 'pages',
@@ -73,7 +87,7 @@ export function readingForClaude(input: ClaudeReadingInput): ClaudeReading {
           : text.trim() || '(no text on this page)'
       )
     },
-    access: { kind: 'document', ...window, pageCount: pages.length },
+    access,
     window
   }
 }

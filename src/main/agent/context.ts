@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Highlight } from '@shared/types'
+import type { ReadingAccess } from './prompts'
 
 // What the agent knows beyond the chat itself: the page the student is on, their highlights and
 // their note on the reading.
@@ -191,6 +192,18 @@ export function pickPages(
     }
   }
   return { from, to }
+}
+
+/** What a local model gets of the reading: some or all of its text, or nothing it can read. */
+export function localAccess(
+  pages: string[] | null,
+  page: number,
+  previous: PageWindow | null
+): { access: ReadingAccess; window: PageWindow | null } {
+  const window = pages && pickPages(pages, page, LOCAL_BUDGET.pages, previous)
+  if (!pages || !window)
+    return { access: { kind: 'unreadable', scanned: pages !== null }, window: null }
+  return { access: { kind: 'text', ...window, pageCount: pages.length }, window }
 }
 
 /**

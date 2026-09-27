@@ -16,6 +16,8 @@ export interface ComposerProps {
   onStop: () => void
   /** Refreshes the model status and the module's settings. */
   onFocus: () => void
+  /** Shown above the box, e.g. what the agent would get with the question. */
+  header?: React.ReactNode
 }
 
 const MAX_HEIGHT = 160
@@ -30,7 +32,8 @@ export function Composer({
   streaming,
   onSend,
   onStop,
-  onFocus
+  onFocus,
+  header
 }: ComposerProps): React.JSX.Element {
   const [text, setText] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
@@ -57,6 +60,7 @@ export function Composer({
 
   return (
     <div className="border-t border-neutral-200 p-2 dark:border-neutral-800">
+      {header}
       <div className="rounded-lg border border-neutral-300 bg-white focus-within:border-neutral-500 dark:border-neutral-700 dark:bg-neutral-900 dark:focus-within:border-neutral-500">
         <textarea
           ref={box}

@@ -5,7 +5,8 @@ import {
   mkdirSync,
   readFileSync,
   renameSync,
-  rmSync
+  rmSync,
+  statSync
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -51,6 +52,13 @@ export function readReadingFile(
   const reading = repo.getReading(db, readingId)
   if (!reading) throw new Error(`No reading with id ${readingId}`)
   return new Uint8Array(readFileSync(join(libraryDir, reading.libraryPath)))
+}
+
+/** The size of a reading's PDF in bytes. Throws if it's missing. */
+export function readingFileSize(db: DatabaseSync, libraryDir: string, readingId: string): number {
+  const reading = repo.getReading(db, readingId)
+  if (!reading) throw new Error(`No reading with id ${readingId}`)
+  return statSync(join(libraryDir, reading.libraryPath)).size
 }
 
 /**

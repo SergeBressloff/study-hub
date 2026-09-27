@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import type { NewModule } from '@shared/types'
 import type { ModelsStatus } from '@shared/models'
-import type { ChatProvider } from './agent/providers'
+import type { ChatProvider, StreamRequest } from './agent/providers'
 import * as repo from './db/repo'
 import { importPdfs } from './library'
 
@@ -117,10 +117,46 @@ const FAKE_ANSWER = `Hood groups the **tools of government** by the resource eac
 
 Each tool can be used as a \`detector\` (to learn about the world) or an \`effector\` (to change it) [p. 1](#page=1 "Each tool can be used to detect what is happening in society or to effect change within it."), and the four resources come back throughout the reading (pp. 3–4).`
 
-/** Streams the canned answer a word at a time, after a short "thinking" pause. */
+/**
+ * A line saying what the fake agent was sent, so checks can see what reached the model, e.g.
+ * "Fake agent saw: PDF · new: page 3, 1 highlight, note". "new" is the study context sent with
+ * this question: for Claude only what changed, for a local model all of it every time.
+ */
+export function describeRequest({ system, turns, document }: StreamRequest): string {
+  const pages = [...system.matchAll(/^\[Page (\d+)\]$/gm)].map((m) => m[1])
+  const reading =
+    document?.kind === 'pdf'
+      ? 'PDF'
+      : document
+        ? `text of ${document.pages.length} pages`
+        : pages.length
+          ? `text pp. ${pages[0]}–${pages[pages.length - 1]}`
+          : 'no reading'
+  const fresh = [
+    system.match(/<study_context>\n[\s\S]*?<\/study_context>/)?.[0] ?? '',
+    turns[turns.length - 1]?.context ?? ''
+  ].join('\n')
+  const parts: string[] = []
+  const page = fresh.match(/on page (\d+)/)
+  if (page) parts.push(`page ${page[1]}`)
+  if (/highlights/.test(fresh)) {
+    const n = (fresh.match(/^- p\. /gm) ?? []).length
+    parts.push(n === 1 ? '1 highlight' : `${n} highlights`)
+  }
+  if (fresh.includes('<note>')) parts.push('note')
+  else if (fresh.includes('written a note')) parts.push('no note')
+  return `Fake agent saw: ${reading} · new: ${parts.join(', ') || 'nothing'}`
+}
+
+/**
+ * Streams the canned answer a word at a time, after a short "thinking" pause, ending with a
+ * line that says what it was sent (`describeRequest`).
+ */
 export function fakeChatProvider(): ChatProvider {
   return {
-    async stream({ signal, onThinking, onText }) {
+    async stream(request) {
+      const { signal, onThinking, onText } = request
+      const answer = `${FAKE_ANSWER}\n\n_${describeRequest(request)}_`
       const wait = (ms: number): Promise<void> =>
         new Promise((resolve, reject) => {
           if (signal.aborted) return reject(new Error('Stopped'))
@@ -132,12 +168,12 @@ export function fakeChatProvider(): ChatProvider {
         })
       onThinking()
       await wait(400)
-      for (const word of FAKE_ANSWER.split(/(?<= )/)) {
+      for (const word of answer.split(/(?<= )/)) {
         onText(word)
         await wait(25)
       }
       return {
-        text: FAKE_ANSWER,
+        text: answer,
         usage: { inputTokens: 1200, outputTokens: 110, cacheReadTokens: 0, cacheWriteTokens: 0 },
         raw: null,
         warning: null

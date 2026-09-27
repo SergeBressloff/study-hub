@@ -6,7 +6,7 @@ import type { ModelsStatus } from '@shared/models'
 import type { NoteContent } from '@shared/types'
 import { openDatabase } from '../db/schema'
 import * as repo from '../db/repo'
-import { sendMessage, stopAnswer, type ChatDeps } from './chat'
+import { describeContext, sendMessage, stopAnswer, type ChatDeps } from './chat'
 import type { ChatProvider, StreamRequest } from './providers'
 
 const status: ModelsStatus = {
@@ -53,6 +53,7 @@ const deps = (provider?: ChatProvider): ChatDeps => ({
     return pages
   },
   readingFile: () => new TextEncoder().encode('%PDF-1.4 test'),
+  readingFileSize: () => 13,
   provider: () => provider ?? fakeProvider(asked),
   describeError: (_p, err) => `failed: ${(err as Error).message}`,
   emit: {
@@ -300,5 +301,59 @@ describe('sendMessage', () => {
     }
     const { answer } = await ask({}, deps(failing))
     expect(answer).toMatchObject({ status: 'error', error: 'failed: overloaded', text: '' })
+  })
+})
+
+describe('describeContext', () => {
+  const query = {
+    readingId: '',
+    chatId: null,
+    provider: 'claude' as const,
+    model: 'claude-sonnet-5',
+    page: 3
+  }
+
+  it('says what Claude would get with the next question', async () => {
+    repo.createHighlight(db, { readingId, kind: 'text', page: 2, rects: [], text: 'Nodality' })
+    note = { relPath: 'Reading notes/Hood.md', content: '# Hood\n\nNodality first', mtimeMs: 0 }
+    expect(await describeContext(db, deps(), { ...query, readingId })).toEqual({
+      reading: { kind: 'pdf' },
+      highlights: 1,
+      note: true,
+      page: 3
+    })
+  })
+
+  it('says how much text a local model would get, and counts a title-only note as none', async () => {
+    note = { relPath: 'Reading notes/Hood.md', content: '# Hood\n', mtimeMs: 0 }
+    expect(
+      await describeContext(db, deps(), {
+        ...query,
+        readingId,
+        provider: 'local',
+        model: 'gemma4:26b'
+      })
+    ).toEqual({
+      reading: { kind: 'text', from: 1, to: 2, pageCount: 2 },
+      highlights: 0,
+      note: false,
+      page: 3
+    })
+  })
+
+  it('describes a local-only module as the local model would get it', async () => {
+    repo.updateModule(db, repo.getReading(db, readingId)!.moduleId, { localOnly: true })
+    const summary = await describeContext(db, deps(), { ...query, readingId })
+    expect(summary?.reading).toEqual({ kind: 'text', from: 1, to: 2, pageCount: 2 })
+  })
+
+  it('says a scan has no text', async () => {
+    pages = ['', '']
+    const summary = await describeContext(db, deps(), { ...query, readingId, provider: 'local' })
+    expect(summary?.reading).toEqual({ kind: 'none', scanned: true })
+  })
+
+  it('gives nothing for a reading that no longer exists', async () => {
+    expect(await describeContext(db, deps(), { ...query, readingId: 'gone' })).toBeNull()
   })
 })
