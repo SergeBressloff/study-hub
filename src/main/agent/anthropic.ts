@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { ModelOption } from '@shared/models'
+import { citationSuffix, claudeAnswerText } from './citations'
 import { toClaudeMessages, type ChatProvider } from './providers'
 
 // Claude, through the official Anthropic SDK. The API key is passed in by the caller,
@@ -58,15 +59,24 @@ export function claudeProvider(apiKey: string): ChatProvider {
         },
         { signal }
       )
+      // A text block's citations can arrive after its text, so its page links are sent when
+      // the block ends. `claudeAnswerText` puts them in the same places in the saved text.
+      let cited: Anthropic.TextCitation[] = []
       for await (const event of stream) {
-        if (event.type === 'content_block_start' && event.content_block.type === 'thinking') {
-          onThinking()
-        } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-          onText(event.delta.text)
+        if (event.type === 'content_block_start') {
+          cited = []
+          if (event.content_block.type === 'thinking') onThinking()
+        } else if (event.type === 'content_block_delta') {
+          if (event.delta.type === 'text_delta') onText(event.delta.text)
+          else if (event.delta.type === 'citations_delta') cited.push(event.delta.citation)
+        } else if (event.type === 'content_block_stop') {
+          const links = citationSuffix(cited)
+          if (links) onText(links)
+          cited = []
         }
       }
       const message = await stream.finalMessage()
-      const text = message.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
+      const text = claudeAnswerText(message.content)
       return {
         text,
         usage: {

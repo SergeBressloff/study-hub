@@ -135,6 +135,12 @@ describe('toOllamaMessages', () => {
     ])
   })
 
+  it('sends page links as plain references', () => {
+    const turns = [user('Q'), answer('Nodality [p. 2](#page=2 "Q").', 'claude-sonnet-5')]
+    expect(toOllamaMessages('S', turns)[2].content).toBe('Nodality (p. 2).')
+    expect(toClaudeMessages(turns, 'claude-opus-5')[1].content).toBe('Nodality (p. 2).')
+  })
+
   it('puts a question’s study context before it, in the same message', () => {
     expect(toOllamaMessages('S', [user('Q', '<study_context>p. 3</study_context>')])[1]).toEqual({
       role: 'user',

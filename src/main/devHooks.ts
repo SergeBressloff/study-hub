@@ -115,7 +115,7 @@ const FAKE_ANSWER = `Hood groups the **tools of government** by the resource eac
 | Nodality | Surveys | Public campaigns |
 | Authority | Licences | Bans |
 
-Each tool can be used as a \`detector\` (to learn about the world) or an \`effector\` (to change it).`
+Each tool can be used as a \`detector\` (to learn about the world) or an \`effector\` (to change it) [p. 1](#page=1 "Each tool can be used to detect what is happening in society or to effect change within it."), and the four resources come back throughout the reading (pp. 3–4).`
 
 /** Streams the canned answer a word at a time, after a short "thinking" pause. */
 export function fakeChatProvider(): ChatProvider {

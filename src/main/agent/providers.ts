@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import type { Message as OllamaMessage } from 'ollama'
 import type { Usage } from '@shared/chat'
+import { unlinkPageRefs } from '@shared/citations'
 
 // What the chat needs from a model provider (Claude or a local model), and how a saved chat
 // becomes each provider's message list.
@@ -70,8 +71,8 @@ export function documentBlock(doc: ReadingDocument): Anthropic.DocumentBlockPara
  * The chat as Claude messages. The reading goes at the start of the first question, and a
  * question's study context in its own block before it. An answer from the same model goes back
  * as its own content blocks, unchanged (thinking blocks included), which keeps the cached
- * prefix valid. Answers from other models go back as plain text. Empty answers (errors) are
- * left out.
+ * prefix valid. Answers from other models go back as plain text, with page links as "(p. 12)".
+ * Empty answers (errors) are left out.
  */
 export function toClaudeMessages(
   turns: Turn[],
@@ -90,17 +91,20 @@ export function toClaudeMessages(
       })
     } else if (t.raw && t.model === model) {
       messages.push({ role: 'assistant', content: JSON.parse(t.raw) as Anthropic.ContentBlock[] })
-    } else if (t.text.trim()) messages.push({ role: 'assistant', content: t.text })
+    } else if (t.text.trim()) messages.push({ role: 'assistant', content: unlinkPageRefs(t.text) })
   }
   return messages
 }
 
-/** The chat as Ollama messages, starting with the system prompt. */
+/** The chat as Ollama messages, starting with the system prompt. Page links become "(p. 12)". */
 export function toOllamaMessages(system: string, turns: Turn[]): OllamaMessage[] {
   return [
     { role: 'system', content: system },
     ...turns
       .filter((t) => t.role === 'user' || t.text.trim())
-      .map((t) => ({ role: t.role, content: t.context ? `${t.context}\n\n${t.text}` : t.text }))
+      .map((t) => {
+        const text = t.role === 'assistant' ? unlinkPageRefs(t.text) : t.text
+        return { role: t.role, content: t.context ? `${t.context}\n\n${text}` : text }
+      })
   ]
 }

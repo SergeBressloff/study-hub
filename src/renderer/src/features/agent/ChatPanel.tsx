@@ -13,6 +13,8 @@ export interface ChatPanelProps {
   reading: Reading
   /** The page the Reading pane is on, sent with each question. */
   page: number
+  /** A page citation in an answer was clicked. */
+  onGoToPage: (page: number) => void
 }
 
 const PROVIDER_KEY = 'agent.provider'
@@ -26,7 +28,7 @@ function savedProvider(): Provider {
 }
 
 /** Chat with Claude or a local model about the open reading. Key it by reading. */
-export function ChatPanel({ reading, page }: ChatPanelProps): React.JSX.Element {
+export function ChatPanel({ reading, page, onGoToPage }: ChatPanelProps): React.JSX.Element {
   const chat = useChat(reading.id)
   const models = useModels()
   const [provider, setProvider] = useState<Provider>(savedProvider)
@@ -79,6 +81,7 @@ export function ChatPanel({ reading, page }: ChatPanelProps): React.JSX.Element 
         messages={chat.messages}
         pending={chat.pending}
         modelLabel={modelLabel}
+        onPage={onGoToPage}
       />
       {chat.error && (
         <p role="alert" className="px-3 pb-1 text-xs text-red-600 dark:text-red-400">

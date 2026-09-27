@@ -95,7 +95,7 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
     - [x] 1. Each reading's page text, extracted once and kept in SQLite
     - [x] 2. The context builder, and Gemma's context budget
     - [x] 3. Claude gets the PDF itself, cached
-    - [ ] 4. Clickable page citations
+    - [x] 4. Clickable page citations
     - [ ] 5. Checks with the fake agent
   - [ ] `feat/agent-actions`: summarise, check notes, quiz me, insert into note, with a default model and thinking setting per action
   - [ ] Learning: the `/add-agent-tool` skill and a prompt-review subagent. Then the Phase 3 design checkpoint.
@@ -249,6 +249,8 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **A bigger PDF goes as its text:** a custom-content document with one block per page, so a citation's block index gives the page. Beyond 400k tokens (100k on Haiku), pages far from the student become "(left out to fit)", keeping each page at its index. A scan too big to send gets the "can't read it" prompt.
 - **Page text is extracted on a reading's first Claude question too,** to count its pages. It's saved, so this happens once.
 - **To check by hand with real Claude:** that `cacheReadTokens` goes up on follow-up questions (the usage line), and that a second question works after an answer with citations (Claude's own blocks, citations included, are sent back unchanged).
+- **Page citations are Markdown links to `#page=12`** (`src/shared/citations.ts`). Claude's citations become `[p. 12](#page=12 "cited passage")` after each cited passage, both while streaming (when the text block ends, since its citations can come after its text) and in the saved text (`claudeAnswerText`). References written as "(p. 12)" or "(pp. 12–14)", as Gemma is asked to cite, become links when shown. Answers sent on to another model carry plain "(p. 12)" instead.
+- **The agent pane shows citations as small chips.** Hovering a Claude chip shows the passage it cites. Clicking one scrolls the Reading pane to the page and outlines the page for a moment. `Workspace` passes the page from the Agent pane to the Reading pane (`goTo`).
 - **Later, if needed:** the whole PDF is sent with every Claude question (fine for typical 1–10 MB readings). Anthropic's Files API could upload it once instead.
 
 **Notes for `feat/agent-context`** (working notes from the chat slice, not yet decided)

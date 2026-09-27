@@ -18,9 +18,11 @@ export interface ReadingPaneProps {
   reading: Reading | null
   /** The page in view changed (and once when a reading opens), so the agent knows it. */
   onPageChange: (page: number) => void
+  /** Go to this page, e.g. from a citation in the agent pane. A new `at` goes there again. */
+  goTo: { page: number; at: number } | null
 }
 
-export function ReadingPane({ reading, onPageChange }: ReadingPaneProps): React.JSX.Element {
+export function ReadingPane({ reading, onPageChange, goTo }: ReadingPaneProps): React.JSX.Element {
   if (!reading) {
     return (
       <div className="flex h-full items-center justify-center p-6 text-center text-sm text-neutral-500 dark:text-neutral-400">
@@ -29,7 +31,7 @@ export function ReadingPane({ reading, onPageChange }: ReadingPaneProps): React.
     )
   }
   // key: a fresh viewer per reading, so no state leaks between PDFs.
-  return <PdfViewer key={reading.id} reading={reading} onPageChange={onPageChange} />
+  return <PdfViewer key={reading.id} reading={reading} onPageChange={onPageChange} goTo={goTo} />
 }
 
 type LoadedPdf = Parameters<NonNullable<DocumentProps['onLoadSuccess']>>[0]
@@ -49,10 +51,12 @@ interface Pending {
 
 function PdfViewer({
   reading,
-  onPageChange
+  onPageChange,
+  goTo
 }: {
   reading: Reading
   onPageChange: (page: number) => void
+  goTo: ReadingPaneProps['goTo']
 }): React.JSX.Element {
   const { highlights, create, update, remove } = useHighlights(reading.id)
   const [file, setFile] = useState<{ data: Uint8Array } | null>(null)
@@ -128,6 +132,20 @@ function PdfViewer({
     restored.current = true
     requestAnimationFrame(() => scrollToPage(reading.lastPage))
   }, [pageSizes.length, paneWidth, reading.lastPage, scrollToPage])
+
+  // Go to a page the agent pane asked for, and outline it for a moment so it's easy to spot.
+  useEffect(() => {
+    if (!goTo || pageSizes.length === 0) return
+    const page = Math.min(Math.max(1, goTo.page), pageSizes.length)
+    scrollToPage(page, 0, true)
+    scrollRef.current?.querySelector<HTMLElement>(`[data-page="${page}"]`)?.animate(
+      [
+        { outline: '3px solid rgb(14 165 233 / 0.7)', outlineOffset: '2px' },
+        { outline: '3px solid rgb(14 165 233 / 0)', outlineOffset: '2px' }
+      ],
+      { duration: 1400, easing: 'ease-out' }
+    )
+  }, [goTo, pageSizes.length, scrollToPage])
 
   // Work out the current page while scrolling, and save it (debounced).
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
