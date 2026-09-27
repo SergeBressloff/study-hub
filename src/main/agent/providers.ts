@@ -13,6 +13,8 @@ export interface Turn {
   model: string | null
   /** Claude's own content blocks for this answer, as JSON (see `StoredMessage`). */
   raw: string | null
+  /** The study context sent with this question, in front of it (see `agent/context.ts`). */
+  context: string | null
 }
 
 export interface StreamRequest {
@@ -41,15 +43,25 @@ export interface ChatProvider {
 }
 
 /**
- * The chat as Claude messages. An answer from the same model goes back as its own content
- * blocks, unchanged (thinking blocks included), which keeps the cached prefix valid. Answers
- * from other models go back as plain text. Empty answers (errors) are left out.
+ * The chat as Claude messages. A question's study context goes in its own block before it. An
+ * answer from the same model goes back as its own content blocks, unchanged (thinking blocks
+ * included), which keeps the cached prefix valid. Answers from other models go back as plain
+ * text. Empty answers (errors) are left out.
  */
 export function toClaudeMessages(turns: Turn[], model: string): Anthropic.MessageParam[] {
   const messages: Anthropic.MessageParam[] = []
   for (const t of turns) {
-    if (t.role === 'user') messages.push({ role: 'user', content: t.text })
-    else if (t.raw && t.model === model) {
+    if (t.role === 'user') {
+      messages.push({
+        role: 'user',
+        content: t.context
+          ? [
+              { type: 'text', text: t.context },
+              { type: 'text', text: t.text }
+            ]
+          : t.text
+      })
+    } else if (t.raw && t.model === model) {
       messages.push({ role: 'assistant', content: JSON.parse(t.raw) as Anthropic.ContentBlock[] })
     } else if (t.text.trim()) messages.push({ role: 'assistant', content: t.text })
   }
@@ -62,6 +74,6 @@ export function toOllamaMessages(system: string, turns: Turn[]): OllamaMessage[]
     { role: 'system', content: system },
     ...turns
       .filter((t) => t.role === 'user' || t.text.trim())
-      .map((t) => ({ role: t.role, content: t.text }))
+      .map((t) => ({ role: t.role, content: t.context ? `${t.context}\n\n${t.text}` : t.text }))
   ]
 }

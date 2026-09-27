@@ -93,7 +93,7 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
   - [x] `feat/agent-chat`: providers, router, streaming chat, local-only modules. Checkpoint held (merged 2026-09-26)
   - [ ] `feat/agent-context` ← in progress: the PDF, highlights and note in context, with page citations (see "Agent context plan" and "Notes for `feat/agent-context`" below)
     - [x] 1. Each reading's page text, extracted once and kept in SQLite
-    - [ ] 2. The context builder, and Gemma's context budget
+    - [x] 2. The context builder, and Gemma's context budget
     - [ ] 3. Claude gets the PDF itself, cached
     - [ ] 4. Clickable page citations
     - [ ] 5. Checks with the fake agent
@@ -241,6 +241,10 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Gemma cites pages too:** its text is marked "[Page 12]", it's asked to cite as "(p. 12)", and those become the same clickable page chips as Claude's citations.
 - **The agent pane shows what the agent can see,** in a line above the composer, e.g. `PDF · 7 highlights · note · p. 12`, or `pp. 9–15 of 40` when a local model only gets part of a long reading.
 - **Page text** is extracted in the main process with pdf.js (`src/main/pageText.ts`), whose worker runs in-process. `pdfjs-dist` is a direct dependency, pinned to exactly the version react-pdf uses, so there's only one copy.
+- **Gemma's context is rebuilt for every question (settled while building step 2).** Replaying per-question snapshots would stack copies of the note in its 32k context. Its prompt runs from what rarely changes to what often does: instructions, the reading's pages, highlights, note, then as much of the recent chat as fits, with the current page on the latest question. Ollama reuses the unchanged start of a prompt, so a note edit doesn't make it re-read the pages. The context is shared out in fixed amounts (`LOCAL_BUDGET` in `context.ts`: 6k tokens kept for the answer, pages 12k, note 4k, highlights 3k, the chat gets the rest). Tokens are estimated at 3.5 characters each, on the high side.
+- **Gemma's pages:** the whole reading when it fits, otherwise the pages around the current one. That window stays put while the student reads inside it, so the prompt's start doesn't change.
+- **Snapshots are saved with every question,** whichever model answers, so switching a chat to Claude later still replays the full context.
+- **Before each question, the agent pane saves pending note edits** (`saveAllNotes`), because the note is read from disk.
 - **Later, if needed:** the whole PDF is sent with every Claude question (fine for typical 1–10 MB readings). Anthropic's Files API could upload it once instead.
 
 **Notes for `feat/agent-context`** (working notes from the chat slice, not yet decided)

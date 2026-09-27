@@ -121,6 +121,8 @@ describe('chats', () => {
       model: null,
       usage: null,
       raw: null,
+      context: null,
+      contextState: null,
       status: 'done',
       error: null
     })
@@ -138,6 +140,8 @@ describe('chats', () => {
       model: 'claude-sonnet-5',
       usage,
       raw: '[{"type":"text","text":"Being at the centre of a network."}]',
+      context: null,
+      contextState: null,
       status: 'done',
       error: null
     })
@@ -145,6 +149,29 @@ describe('chats', () => {
     expect(messages.map((m) => m.role)).toEqual(['user', 'assistant'])
     expect(messages[1]).toMatchObject({ id: 'answer-1', usage, model: 'claude-sonnet-5' })
     expect(messages[1].raw).toContain('centre')
+  })
+
+  it('keeps the context sent with a question, out of the UI’s copy', () => {
+    const chat = repo.createChat(db, addReading(), 'Q')
+    const sent = repo.addMessage(db, {
+      chatId: chat.id,
+      role: 'user',
+      text: 'Q',
+      provider: null,
+      model: null,
+      usage: null,
+      raw: null,
+      context: '<study_context>…</study_context>',
+      contextState: '{"page":3}',
+      status: 'done',
+      error: null
+    })
+    expect(repo.listMessages(db, chat.id)[0]).toMatchObject({
+      context: '<study_context>…</study_context>',
+      contextState: '{"page":3}'
+    })
+    expect(repo.forUi(sent)).not.toHaveProperty('context')
+    expect(repo.forUi(sent)).not.toHaveProperty('contextState')
   })
 
   it('lists a reading’s chats, most recently used first', async () => {

@@ -17,6 +17,7 @@ import {
 } from './agent/anthropic'
 import { checkOllama, describeOllamaError, ollamaProvider } from './agent/ollama'
 import { sendMessage, stopAnswer, type ChatDeps } from './agent/chat'
+import { readingPageTexts } from './pageText'
 import { readSecret } from './secrets'
 
 type Handlers = {
@@ -65,6 +66,11 @@ export function registerIpc(db: DatabaseSync, { libraryDir, notesRoot }: AppFold
   const chatDeps: ChatDeps = {
     status: () =>
       fakeAgent() ? Promise.resolve(FAKE_MODELS_STATUS) : models.modelsStatus(db, modelSources),
+    readNote: (readingId) => {
+      const reading = repo.getReading(db, readingId)
+      return reading && notes.readReadingNote(db, notesDir(reading.moduleId), readingId)
+    },
+    pageTexts: (readingId) => readingPageTexts(db, libraryDir, readingId),
     provider: (provider) => {
       if (fakeAgent()) return fakeChatProvider()
       if (provider === 'local') return ollamaProvider()

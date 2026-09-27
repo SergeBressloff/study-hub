@@ -19,6 +19,7 @@ import {
   listNotes,
   notesDirFor,
   openReadingNote,
+  readReadingNote,
   readNote,
   renameDefaultNotesFolder,
   saveCopy,
@@ -180,6 +181,31 @@ describe('openReadingNote', () => {
     const { db, dir, reading } = setup()
     expect(() => openReadingNote(db, dir, reading)).toThrow('missing')
     expect(existsSync(dir)).toBe(false)
+  })
+})
+
+describe('readReadingNote', () => {
+  it('reads the reading’s note, and never creates one', () => {
+    const db = openDatabase(':memory:')
+    const dir = join(tmp(), 'Public Policy')
+    mkdirSync(dir)
+    const m = repo.createModule(db, { name: 'Public Policy', group: null, notesFolder: dir })
+    const r = repo.insertReading(db, { moduleId: m.id, title: 'Hood 1983', libraryPath: 'x.pdf' })
+
+    expect(readReadingNote(db, dir, r.id)).toBeNull()
+    expect(listNotes(dir)).toEqual([])
+
+    const created = openReadingNote(db, dir, r)
+    writeFileSync(join(dir, created.relPath), '# Hood 1983\n\nNodality first')
+    expect(readReadingNote(db, dir, r.id)).toMatchObject({
+      relPath: 'Reading notes/Hood 1983.md',
+      content: '# Hood 1983\n\nNodality first'
+    })
+
+    // Moved away in Obsidian: no note, and no new one either.
+    renameSync(join(dir, created.relPath), join(dir, 'Moved.md'))
+    expect(readReadingNote(db, dir, r.id)).toBeNull()
+    expect(listNotes(dir).map((n) => n.relPath)).toEqual(['Moved.md'])
   })
 })
 

@@ -11,6 +11,8 @@ import { useChat } from './useChat'
 
 export interface ChatPanelProps {
   reading: Reading
+  /** The page the Reading pane is on, sent with each question. */
+  page: number
 }
 
 const PROVIDER_KEY = 'agent.provider'
@@ -24,7 +26,7 @@ function savedProvider(): Provider {
 }
 
 /** Chat with Claude or a local model about the open reading. Key it by reading. */
-export function ChatPanel({ reading }: ChatPanelProps): React.JSX.Element {
+export function ChatPanel({ reading, page }: ChatPanelProps): React.JSX.Element {
   const chat = useChat(reading.id)
   const models = useModels()
   const [provider, setProvider] = useState<Provider>(savedProvider)
@@ -90,7 +92,7 @@ export function ChatPanel({ reading }: ChatPanelProps): React.JSX.Element {
         route={route}
         modelLabel={route?.ok ? modelLabel(route.provider, route.model) : ''}
         streaming={chat.pending !== null}
-        onSend={(text) => chat.send(text, effective)}
+        onSend={(text) => chat.send(text, effective, page)}
         onStop={chat.stop}
         onFocus={() => {
           models.reload()

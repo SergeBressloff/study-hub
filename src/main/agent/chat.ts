@@ -1,9 +1,24 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { chatTitle, type ChatMessage, type SendInput, type SendResult } from '@shared/chat'
 import type { ModelsStatus, Provider } from '@shared/models'
+import type { NoteContent } from '@shared/types'
 import { routeModel } from '@shared/router'
 import * as repo from '../db/repo'
-import { chatSystemPrompt } from './prompts'
+import {
+  contextSnapshot,
+  estimateTokens,
+  lastContextState,
+  LOCAL_BUDGET,
+  localPageContext,
+  localStudyContext,
+  pickPages,
+  readingBlock,
+  recentTurns,
+  type PageWindow,
+  type StudyContext
+} from './context'
+import { LOCAL_CONTEXT_TOKENS } from './ollama'
+import { chatSystemPrompt, type ReadingAccess } from './prompts'
 import type { ChatProvider, Turn } from './providers'
 
 // Agent chat: saves the question, streams the answer from the routed model and saves it.
@@ -12,6 +27,10 @@ import type { ChatProvider, Turn } from './providers'
 /** Everything outside the database, passed in so tests can fake it. */
 export interface ChatDeps {
   status(): Promise<ModelsStatus>
+  /** The reading's note on disk, or null if it has none. */
+  readNote(readingId: string): NoteContent | null
+  /** The reading's text, one string per page. Throws if the PDF can't be read. */
+  pageTexts(readingId: string): Promise<string[]>
   provider(provider: Provider): ChatProvider
   describeError(provider: Provider, err: unknown): string
   emit: {
@@ -24,11 +43,15 @@ export interface ChatDeps {
 /** Answers still streaming, so Stop can abort them. */
 const running = new Map<string, AbortController>()
 
+/** The pages each chat last gave a local model, kept while the student reads inside them. */
+const pageWindows = new Map<string, PageWindow>()
+
 const toTurn = (m: repo.StoredMessage): Turn => ({
   role: m.role,
   text: m.text,
   model: m.model,
-  raw: m.raw
+  raw: m.raw,
+  context: m.context
 })
 
 /**
@@ -62,6 +85,21 @@ export async function sendMessage(
   if (!chat || chat.readingId !== reading.id)
     return { ok: false, error: 'This chat no longer exists.' }
 
+  // What the student has in front of them. The note is read from disk, where the renderer has
+  // just saved any edits still waiting for their autosave.
+  let note: NoteContent | null = null
+  try {
+    note = deps.readNote(reading.id)
+  } catch {
+    // A missing notes folder shouldn't stop the chat: the agent is just told there's no note.
+  }
+  const study: StudyContext = {
+    page: Number.isInteger(input.page) && input.page >= 1 ? input.page : reading.lastPage,
+    highlights: repo.listHighlights(db, reading.id),
+    note: note && { relPath: note.relPath, content: note.content }
+  }
+  const snapshot = contextSnapshot(study, lastContextState(repo.listMessages(db, chat.id)))
+
   const question = repo.addMessage(db, {
     chatId: chat.id,
     role: 'user',
@@ -70,6 +108,8 @@ export async function sendMessage(
     model: null,
     usage: null,
     raw: null,
+    context: snapshot.text,
+    contextState: JSON.stringify(snapshot.state),
     status: 'done',
     error: null
   })
@@ -78,9 +118,11 @@ export async function sendMessage(
   void answer(db, deps, {
     runId: input.runId,
     chatId: chat.id,
+    readingId: reading.id,
     provider: route.provider,
     model: route.model,
-    system: chatSystemPrompt({ title: reading.title, moduleName: module.name }),
+    info: { title: reading.title, moduleName: module.name },
+    study,
     turns: repo.listMessages(db, chat.id).map(toTurn),
     controller
   })
@@ -101,23 +143,82 @@ export function stopAnswer(runId: string): void {
 interface AnswerJob {
   runId: string
   chatId: string
+  readingId: string
   provider: Provider
   model: string
-  system: string
+  info: { title: string; moduleName: string }
+  study: StudyContext
+  /** The whole chat, ending with the new question, with the context saved with each question. */
   turns: Turn[]
   controller: AbortController
+}
+
+/**
+ * The system prompt and turns for the job's model. Claude gets the chat as saved, with each
+ * question's snapshot. A local model gets the reading's text and the study context in the system
+ * prompt, then as much of the recent chat as fits, with the current page on the latest question.
+ */
+async function buildRequest(
+  deps: ChatDeps,
+  job: AnswerJob
+): Promise<{ system: string; turns: Turn[] }> {
+  if (job.provider === 'claude') {
+    return {
+      system: chatSystemPrompt({ ...job.info, access: { kind: 'none' } }),
+      turns: job.turns
+    }
+  }
+
+  let pages: string[] | null = null
+  try {
+    pages = await deps.pageTexts(job.readingId)
+  } catch {
+    // An unreadable PDF: the model is told it can't see the reading, and works from the rest.
+  }
+  const window =
+    pages && pickPages(pages, job.study.page, LOCAL_BUDGET.pages, pageWindows.get(job.chatId))
+  if (window) pageWindows.set(job.chatId, window)
+  const access: ReadingAccess =
+    pages && window
+      ? { kind: 'text', ...window, pageCount: pages.length }
+      : { kind: 'unreadable', scanned: pages !== null }
+  const system = [
+    chatSystemPrompt({ ...job.info, access }),
+    pages && window ? readingBlock(pages, window, LOCAL_BUDGET.pages) : null,
+    localStudyContext(job.study)
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+
+  const last = job.turns.length - 1
+  const turns = job.turns.map((t, i) => ({
+    ...t,
+    context: i === last ? localPageContext(job.study.page) : null
+  }))
+  const budget = LOCAL_CONTEXT_TOKENS - LOCAL_BUDGET.answer - estimateTokens(system)
+  return { system, turns: recentTurns(turns, budget) }
 }
 
 async function answer(db: DatabaseSync, deps: ChatDeps, job: AnswerJob): Promise<void> {
   const { runId, provider, model, controller } = job
   let soFar = ''
   let saved: repo.StoredMessage
-  const base = { id: runId, chatId: job.chatId, role: 'assistant' as const, provider, model }
+  const base = {
+    id: runId,
+    chatId: job.chatId,
+    role: 'assistant' as const,
+    provider,
+    model,
+    context: null,
+    contextState: null
+  }
   try {
+    const { system, turns } = await buildRequest(deps, job)
+    if (controller.signal.aborted) throw new Error('Stopped')
     const result = await deps.provider(provider).stream({
       model,
-      system: job.system,
-      turns: job.turns,
+      system,
+      turns,
       signal: controller.signal,
       onThinking: () => deps.emit.thinking(runId),
       onText: (delta) => {

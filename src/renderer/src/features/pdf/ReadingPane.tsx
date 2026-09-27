@@ -16,9 +16,11 @@ import { stepZoom, MAX_ZOOM, MIN_ZOOM } from './zoom'
 
 export interface ReadingPaneProps {
   reading: Reading | null
+  /** The page in view changed (and once when a reading opens), so the agent knows it. */
+  onPageChange: (page: number) => void
 }
 
-export function ReadingPane({ reading }: ReadingPaneProps): React.JSX.Element {
+export function ReadingPane({ reading, onPageChange }: ReadingPaneProps): React.JSX.Element {
   if (!reading) {
     return (
       <div className="flex h-full items-center justify-center p-6 text-center text-sm text-neutral-500 dark:text-neutral-400">
@@ -27,7 +29,7 @@ export function ReadingPane({ reading }: ReadingPaneProps): React.JSX.Element {
     )
   }
   // key: a fresh viewer per reading, so no state leaks between PDFs.
-  return <PdfViewer key={reading.id} reading={reading} />
+  return <PdfViewer key={reading.id} reading={reading} onPageChange={onPageChange} />
 }
 
 type LoadedPdf = Parameters<NonNullable<DocumentProps['onLoadSuccess']>>[0]
@@ -45,13 +47,20 @@ interface Pending {
   made?: { id: string; color: HighlightColor }
 }
 
-function PdfViewer({ reading }: { reading: Reading }): React.JSX.Element {
+function PdfViewer({
+  reading,
+  onPageChange
+}: {
+  reading: Reading
+  onPageChange: (page: number) => void
+}): React.JSX.Element {
   const { highlights, create, update, remove } = useHighlights(reading.id)
   const [file, setFile] = useState<{ data: Uint8Array } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pageSizes, setPageSizes] = useState<{ width: number; height: number }[]>([])
   const [areaMode, setAreaMode] = useState(false)
   const [currentPage, setCurrentPage] = useState(reading.lastPage)
+  useEffect(() => onPageChange(currentPage), [currentPage, onPageChange])
   const [pending, setPending] = useState<Pending | null>(null)
   // The highlight open in the editor, where to show it, and the Reading pane's box to stay inside.
   const [active, setActive] = useState<{

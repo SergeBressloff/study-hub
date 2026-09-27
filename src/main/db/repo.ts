@@ -288,9 +288,15 @@ export function deleteChat(db: DatabaseSync, id: string): void {
 
 /**
  * A message as stored. `raw` is Claude's own content blocks for an answer, as JSON. It's sent
- * back to the same model on the next turn and never leaves the main process.
+ * back to the same model on the next turn. `context` is the study context sent with a question,
+ * and `contextState` fingerprints it (see `agent/context.ts`). None of them leave the main
+ * process.
  */
-export type StoredMessage = ChatMessage & { raw: string | null }
+export type StoredMessage = ChatMessage & {
+  raw: string | null
+  context: string | null
+  contextState: string | null
+}
 
 const toMessage = (r: Row): StoredMessage => ({
   id: String(r.id),
@@ -303,12 +309,14 @@ const toMessage = (r: Row): StoredMessage => ({
   status: r.status as ChatMessage['status'],
   error: r.error == null ? null : String(r.error),
   createdAt: String(r.created_at),
-  raw: r.raw == null ? null : String(r.raw)
+  raw: r.raw == null ? null : String(r.raw),
+  context: r.context == null ? null : String(r.context),
+  contextState: r.context_state == null ? null : String(r.context_state)
 })
 
-/** The message as the UI sees it: without Claude's raw blocks. */
+/** The message as the UI sees it: without Claude's raw blocks or the context sent with it. */
 export function forUi(m: StoredMessage): ChatMessage {
-  const { raw, ...message } = m
+  const { raw, context, contextState, ...message } = m
   return message
 }
 
@@ -326,8 +334,9 @@ export function addMessage(
 ): StoredMessage {
   const msg: StoredMessage = { ...m, id: m.id ?? randomUUID(), createdAt: now() }
   db.prepare(
-    `INSERT INTO chat_messages (id, chat_id, role, text, provider, model, usage, raw, status, error, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO chat_messages
+       (id, chat_id, role, text, provider, model, usage, raw, context, context_state, status, error, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     msg.id,
     msg.chatId,
@@ -337,6 +346,8 @@ export function addMessage(
     msg.model,
     msg.usage ? JSON.stringify(msg.usage) : null,
     msg.raw,
+    msg.context,
+    msg.contextState,
     msg.status,
     msg.error,
     msg.createdAt

@@ -14,6 +14,8 @@ import { SettingsDialog } from '../settings/SettingsDialog'
  */
 export function Workspace(): React.JSX.Element {
   const [reading, setReading] = useState<Reading | null>(null)
+  // The page the Reading pane is on, sent with each question to the agent.
+  const [page, setPage] = useState(1)
 
   // Before the window closes (or ⌘Q), save note edits still waiting for their autosave.
   useEffect(
@@ -59,7 +61,7 @@ export function Workspace(): React.JSX.Element {
         </Panel>
         <PaneSeparator />
         <Panel id="reading" defaultSize="44" minSize={320}>
-          <ReadingPane reading={reading} />
+          <ReadingPane reading={reading} onPageChange={setPage} />
         </Panel>
         <PaneSeparator />
         <Panel id="notes" defaultSize="22" minSize={200}>
@@ -77,6 +79,7 @@ export function Workspace(): React.JSX.Element {
         >
           <AgentPane
             reading={reading}
+            page={page}
             collapsed={agentCollapsed}
             onToggle={() =>
               agentRef.current?.isCollapsed()

@@ -113,6 +113,17 @@ export function openReadingNote(db: DatabaseSync, dir: string, reading: Reading)
   return readNote(dir, relPath)
 }
 
+/** The reading's note as it is on disk, or null if it has none. Unlike `openReadingNote`, it never creates one. */
+export function readReadingNote(
+  db: DatabaseSync,
+  dir: string,
+  readingId: string
+): NoteContent | null {
+  const relPath = repo.getReadingNotePath(db, readingId)
+  if (!relPath || !existsSync(join(dir, relPath))) return null
+  return readNote(dir, relPath)
+}
+
 /** Creates a note called `name` at the top of the notes folder, with a free file name. */
 export function createNote(dir: string, name: string): NoteFile {
   const relPath = freeNotePath('', name, (p) => existsSync(join(dir, p)))

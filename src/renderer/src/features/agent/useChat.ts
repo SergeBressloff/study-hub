@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatMessage, ChatSummary } from '@shared/chat'
 import type { Provider } from '@shared/models'
+import { saveAllNotes } from '../notes/useNote'
 
 /** An answer that is still streaming in. */
 export interface PendingAnswer {
@@ -23,7 +24,8 @@ export interface ChatApi {
   /** Why the last question couldn't be sent. */
   error: string | null
   selectChat: (id: string | null) => void
-  send: (text: string, provider: Provider) => Promise<boolean>
+  /** `page` is the page the Reading pane is on. */
+  send: (text: string, provider: Provider, page: number) => Promise<boolean>
   stop: () => void
   deleteChat: (id: string) => Promise<void>
 }
@@ -96,16 +98,19 @@ export function useChat(readingId: string): ChatApi {
   }, [loadMessages])
 
   const send = useCallback(
-    async (text: string, provider: Provider) => {
+    async (text: string, provider: Provider, page: number) => {
       const runId = crypto.randomUUID()
       setError(null)
       setPending({ runId, question: text, text: '', thinking: false, provider, model: '' })
+      // The agent reads the note from disk, so save edits still waiting for their autosave.
+      await saveAllNotes()
       const result = await window.api.invoke('agent:send', {
         runId,
         readingId,
         chatId: chatIdRef.current,
         text,
-        provider
+        provider,
+        page
       })
       if (!result.ok) {
         setPending((p) => (p?.runId === runId ? null : p))

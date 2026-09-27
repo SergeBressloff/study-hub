@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { toClaudeMessages, toOllamaMessages, type Turn } from './providers'
 
-const user = (text: string): Turn => ({ role: 'user', text, model: null, raw: null })
+const user = (text: string, context: string | null = null): Turn => ({
+  role: 'user',
+  text,
+  model: null,
+  raw: null,
+  context
+})
 const answer = (text: string, model: string, raw: string | null = null): Turn => ({
   role: 'assistant',
   text,
   model,
-  raw
+  raw,
+  context: null
 })
 
 const claudeBlocks = JSON.stringify([
@@ -46,6 +53,21 @@ describe('toClaudeMessages', () => {
     expect(messages[3]).toEqual({ role: 'assistant', content: 'Nodality is…' })
   })
 
+  it('puts a question’s study context in its own block, before the question', () => {
+    const messages = toClaudeMessages(
+      [user('Q1', '<study_context>p. 3</study_context>'), answer('A1', 'x'), user('Q2')],
+      'claude-sonnet-5'
+    )
+    expect(messages[0]).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: '<study_context>p. 3</study_context>' },
+        { type: 'text', text: 'Q1' }
+      ]
+    })
+    expect(messages[2]).toEqual({ role: 'user', content: 'Q2' })
+  })
+
   it('leaves out empty answers, such as failed ones', () => {
     const messages = toClaudeMessages(
       [user('Q1'), answer('', 'claude-sonnet-5'), user('Q1 again')],
@@ -70,5 +92,12 @@ describe('toOllamaMessages', () => {
       { role: 'assistant', content: 'A1' },
       { role: 'user', content: 'Q2' }
     ])
+  })
+
+  it('puts a question’s study context before it, in the same message', () => {
+    expect(toOllamaMessages('S', [user('Q', '<study_context>p. 3</study_context>')])[1]).toEqual({
+      role: 'user',
+      content: '<study_context>p. 3</study_context>\n\nQ'
+    })
   })
 })

@@ -47,6 +47,8 @@ export interface SendInput {
   chatId: string | null
   text: string
   provider: Provider
+  /** The page the Reading pane is on, so the agent knows where the student is. */
+  page: number
 }
 
 /**

@@ -97,6 +97,12 @@ const MIGRATIONS: string[] = [
     text       TEXT NOT NULL,
     PRIMARY KEY (reading_id, page)
   );
+  `,
+  // 6: the study context sent with each question (the page, highlights and note that changed),
+  // and fingerprints of all of it, so the next question only sends what changed again.
+  `
+  ALTER TABLE chat_messages ADD COLUMN context TEXT;
+  ALTER TABLE chat_messages ADD COLUMN context_state TEXT;
   `
 ]
 

@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ChatMessage, SendInput } from '@shared/chat'
 import type { ModelsStatus } from '@shared/models'
+import type { NoteContent } from '@shared/types'
 import { openDatabase } from '../db/schema'
 import * as repo from '../db/repo'
 import { sendMessage, stopAnswer, type ChatDeps } from './chat'
@@ -40,9 +41,17 @@ let readingId: string
 let asked: StreamRequest[]
 let events: string[]
 let done: Map<string, (m: ChatMessage) => void>
+/** The reading's note and page texts, as the fakes below return them. */
+let note: NoteContent | null
+let pages: string[] | Error
 
 const deps = (provider?: ChatProvider): ChatDeps => ({
   status: async () => status,
+  readNote: () => note,
+  pageTexts: async () => {
+    if (pages instanceof Error) throw pages
+    return pages
+  },
   provider: () => provider ?? fakeProvider(asked),
   describeError: (_p, err) => `failed: ${(err as Error).message}`,
   emit: {
@@ -65,6 +74,7 @@ async function ask(
     chatId: null,
     text: 'Hi',
     provider: 'claude',
+    page: 1,
     ...over
   })
   if (!result.ok) throw new Error(result.error)
@@ -78,6 +88,8 @@ beforeEach(() => {
   asked = []
   events = []
   done = new Map()
+  note = null
+  pages = ['Page one text', 'Page two text']
 })
 
 describe('sendMessage', () => {
@@ -123,7 +135,8 @@ describe('sendMessage', () => {
       readingId,
       chatId: null,
       text: 'Hi',
-      provider: 'claude'
+      provider: 'claude',
+      page: 1
     })
     expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/local-only/) })
     expect(repo.listChats(db, readingId)).toEqual([])
@@ -133,13 +146,88 @@ describe('sendMessage', () => {
     expect(answer.model).toBe('gemma4:26b')
   })
 
+  it('sends Claude the study context with the first question, then only what changed', async () => {
+    repo.createHighlight(db, {
+      readingId,
+      kind: 'text',
+      page: 2,
+      rects: [],
+      text: 'Nodality is a detector'
+    })
+    note = { relPath: 'Reading notes/Hood.md', content: '# Hood\n\nNodality first', mtimeMs: 0 }
+
+    const { chatId } = await ask({ text: 'Q1', page: 3 })
+    const first = asked[0].turns[0].context!
+    expect(first).toContain('page 3')
+    expect(first).toContain('"Nodality is a detector"')
+    expect(first).toContain('Nodality first')
+
+    // Nothing changed: no new context, and the first question's goes again unchanged.
+    await ask({ chatId, text: 'Q2', page: 3 })
+    expect(asked[1].turns[0].context).toBe(first)
+    expect(asked[1].turns[2].context).toBeNull()
+
+    // A new page, then an edited note: only that part is sent.
+    await ask({ chatId, text: 'Q3', page: 5 })
+    expect(asked[2].turns[4].context).toBe(
+      '<study_context>\nThe student is on page 5 in the Reading pane.\n</study_context>'
+    )
+    note = { ...note, content: '# Hood\n\nNodality first, then authority' }
+    await ask({ chatId, text: 'Q4', page: 5 })
+    const fourth = asked[3].turns[6].context!
+    expect(fourth).toContain('then authority')
+    expect(fourth).not.toContain('page 5')
+    expect(fourth).not.toContain('detector')
+
+    // The system prompt never changes, so Claude's cache stays valid.
+    expect(new Set(asked.map((a) => a.system)).size).toBe(1)
+    expect(repo.listMessages(db, chatId)[0].context).toBe(first)
+  })
+
+  it('gives a local model the reading’s text, highlights and note, and the page last', async () => {
+    note = { relPath: 'Reading notes/Hood.md', content: '# Hood\n\nNodality first', mtimeMs: 0 }
+    const { chatId } = await ask({ provider: 'local', text: 'Q1', page: 2 })
+    await ask({ provider: 'local', chatId, text: 'Q2', page: 2 })
+
+    const { system, turns } = asked[1]
+    expect(system).toContain('[Page 1]\nPage one text\n\n[Page 2]\nPage two text')
+    expect(system).toContain('Nodality first')
+    expect(system).toContain('cite the page')
+    expect(system.indexOf('<reading>')).toBeLessThan(system.indexOf('<study_context>'))
+    expect(turns.map((t) => t.context)).toEqual([
+      null,
+      null,
+      '<study_context>\nThe student is on page 2 in the Reading pane.\n</study_context>'
+    ])
+  })
+
+  it('tells a local model when it can’t read the reading, and still answers', async () => {
+    pages = ['', '']
+    const scanned = await ask({ provider: 'local' })
+    expect(asked[0].system).toContain('no text layer')
+    expect(asked[0].system).not.toContain('<reading>')
+    expect(scanned.answer.status).toBe('done')
+
+    pages = new Error('Invalid PDF structure')
+    const broken = await ask({ provider: 'local' })
+    expect(asked[1].system).toContain('couldn’t be read')
+    expect(broken.answer.status).toBe('done')
+  })
+
+  it('uses the saved page when the UI doesn’t send one', async () => {
+    repo.setLastPage(db, readingId, 7)
+    await ask({ page: 0 })
+    expect(asked[0].turns[0].context).toContain('page 7')
+  })
+
   it('refuses an empty question', async () => {
     const result = await sendMessage(db, deps(), {
       runId: randomUUID(),
       readingId,
       chatId: null,
       text: '  ',
-      provider: 'claude'
+      provider: 'claude',
+      page: 1
     })
     expect(result.ok).toBe(false)
   })
@@ -159,7 +247,8 @@ describe('sendMessage', () => {
       readingId,
       chatId: null,
       text: 'Hi',
-      provider: 'claude'
+      provider: 'claude',
+      page: 1
     })
     stopAnswer(runId)
     expect(await finished).toMatchObject({ text: 'Partial answer', status: 'stopped', error: null })

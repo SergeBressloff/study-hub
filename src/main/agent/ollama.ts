@@ -41,7 +41,7 @@ export async function checkOllama(): Promise<{ state: OllamaState; models: Model
  * How much of the chat a local model can see, in tokens. Ollama's default is small, and it
  * silently drops the start of a longer chat. 32k fits Gemma 4 26B comfortably in 36 GB.
  */
-const LOCAL_CONTEXT_TOKENS = 32_768
+export const LOCAL_CONTEXT_TOKENS = 32_768
 
 /** A local model as a chat provider. */
 export function ollamaProvider(): ChatProvider {
