@@ -9,6 +9,8 @@ export interface MessageListProps {
   pending: PendingAnswer | null
   /** A model id's display name, e.g. "Claude Sonnet 5". */
   modelLabel: (provider: ChatMessage['provider'], model: string) => string
+  /** A page citation in an answer was clicked. */
+  onPage: (page: number) => void
 }
 
 /** The chat so far, with the answer that's streaming in. Follows new text unless scrolled up. */
@@ -16,7 +18,8 @@ export function MessageList({
   readingTitle,
   messages,
   pending,
-  modelLabel
+  modelLabel,
+  onPage
 }: MessageListProps): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
@@ -59,7 +62,7 @@ export function MessageList({
           <Question key={m.id} text={m.text} />
         ) : (
           <div key={m.id}>
-            {m.text && <Markdown text={m.text} />}
+            {m.text && <Markdown text={m.text} onPage={onPage} />}
             {m.status === 'stopped' && <Note>Stopped.</Note>}
             {m.error && <Note tone={m.status === 'error' ? 'error' : 'warn'}>{m.error}</Note>}
             {m.model && (
@@ -80,7 +83,7 @@ export function MessageList({
           {showQuestion && <Question text={pending.question} />}
           <div aria-live="polite">
             {pending.text ? (
-              <Markdown text={pending.text} />
+              <Markdown text={pending.text} onPage={onPage} />
             ) : (
               <p className="animate-pulse text-neutral-500 dark:text-neutral-400">
                 {pending.thinking ? 'Thinking…' : '…'}

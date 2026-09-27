@@ -165,6 +165,30 @@ export function setReadingNotePath(db: DatabaseSync, readingId: string, relPath:
   db.prepare('UPDATE readings SET note_path = ? WHERE id = ?').run(relPath, readingId)
 }
 
+// ---- Page text ----
+
+/** The reading's text, one string per page in page order, or null if it isn't extracted yet. */
+export function getPageTexts(db: DatabaseSync, readingId: string): string[] | null {
+  const rows = db
+    .prepare('SELECT text FROM reading_pages WHERE reading_id = ? ORDER BY page')
+    .all(readingId) as Row[]
+  return rows.length ? rows.map((r) => String(r.text)) : null
+}
+
+/** Saves the reading's text, replacing any saved before. `pages[0]` is page 1. */
+export function savePageTexts(db: DatabaseSync, readingId: string, pages: string[]): void {
+  db.exec('BEGIN')
+  try {
+    db.prepare('DELETE FROM reading_pages WHERE reading_id = ?').run(readingId)
+    const insert = db.prepare('INSERT INTO reading_pages (reading_id, page, text) VALUES (?, ?, ?)')
+    pages.forEach((text, i) => insert.run(readingId, i + 1, text))
+    db.exec('COMMIT')
+  } catch (err) {
+    db.exec('ROLLBACK')
+    throw err
+  }
+}
+
 // ---- Highlights ----
 
 const toHighlight = (r: Row): Highlight => ({
@@ -264,9 +288,15 @@ export function deleteChat(db: DatabaseSync, id: string): void {
 
 /**
  * A message as stored. `raw` is Claude's own content blocks for an answer, as JSON. It's sent
- * back to the same model on the next turn and never leaves the main process.
+ * back to the same model on the next turn. `context` is the study context sent with a question,
+ * and `contextState` fingerprints it (see `agent/context.ts`). None of them leave the main
+ * process.
  */
-export type StoredMessage = ChatMessage & { raw: string | null }
+export type StoredMessage = ChatMessage & {
+  raw: string | null
+  context: string | null
+  contextState: string | null
+}
 
 const toMessage = (r: Row): StoredMessage => ({
   id: String(r.id),
@@ -279,12 +309,14 @@ const toMessage = (r: Row): StoredMessage => ({
   status: r.status as ChatMessage['status'],
   error: r.error == null ? null : String(r.error),
   createdAt: String(r.created_at),
-  raw: r.raw == null ? null : String(r.raw)
+  raw: r.raw == null ? null : String(r.raw),
+  context: r.context == null ? null : String(r.context),
+  contextState: r.context_state == null ? null : String(r.context_state)
 })
 
-/** The message as the UI sees it: without Claude's raw blocks. */
+/** The message as the UI sees it: without Claude's raw blocks or the context sent with it. */
 export function forUi(m: StoredMessage): ChatMessage {
-  const { raw, ...message } = m
+  const { raw, context, contextState, ...message } = m
   return message
 }
 
@@ -302,8 +334,9 @@ export function addMessage(
 ): StoredMessage {
   const msg: StoredMessage = { ...m, id: m.id ?? randomUUID(), createdAt: now() }
   db.prepare(
-    `INSERT INTO chat_messages (id, chat_id, role, text, provider, model, usage, raw, status, error, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO chat_messages
+       (id, chat_id, role, text, provider, model, usage, raw, context, context_state, status, error, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     msg.id,
     msg.chatId,
@@ -313,6 +346,8 @@ export function addMessage(
     msg.model,
     msg.usage ? JSON.stringify(msg.usage) : null,
     msg.raw,
+    msg.context,
+    msg.contextState,
     msg.status,
     msg.error,
     msg.createdAt

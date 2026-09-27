@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { chatTitle, estimateCost, formatCost, formatTokens, usageLine, type Usage } from './chat'
+import {
+  chatTitle,
+  contextLine,
+  contextSentence,
+  estimateCost,
+  formatCost,
+  formatTokens,
+  usageLine,
+  type ContextSummary,
+  type Usage
+} from './chat'
 
 const usage = (u: Partial<Usage>): Usage => ({
   inputTokens: 0,
@@ -67,5 +77,39 @@ describe('formatting', () => {
       '900 in · 40 out'
     )
     expect(usageLine('claude-sonnet-5', 'claude', null)).toBe('')
+  })
+})
+
+describe('contextLine', () => {
+  const summary = (over: Partial<ContextSummary> = {}): ContextSummary => ({
+    reading: { kind: 'pdf' },
+    highlights: 7,
+    note: true,
+    page: 12,
+    ...over
+  })
+
+  it('says what the agent gets, briefly', () => {
+    expect(contextLine(summary())).toBe('PDF · 7 highlights · note · p. 12')
+    expect(contextLine(summary({ highlights: 1, note: false }))).toBe(
+      'PDF · 1 highlight · no note · p. 12'
+    )
+    expect(contextLine(summary({ highlights: 0 }))).toBe('PDF · no highlights · note · p. 12')
+  })
+
+  it('says how much of the text a local model gets', () => {
+    const text = (from: number, to: number): ContextSummary =>
+      summary({ reading: { kind: 'text', from, to, pageCount: 40 } })
+    expect(contextLine(text(1, 40))).toMatch(/^text, 40 pp\. · /)
+    expect(contextLine(text(9, 15))).toMatch(/^pp\. 9–15 of 40 · /)
+    expect(contextLine(summary({ reading: { kind: 'none', scanned: true } }))).toMatch(
+      /^no text \(scan\) · /
+    )
+  })
+
+  it('says it in full for the tooltip', () => {
+    expect(contextSentence(summary())).toBe(
+      'With your next question, the agent gets the reading’s PDF, your 7 highlights with their comments, your note on this reading, and that you’re on page 12.'
+    )
   })
 })

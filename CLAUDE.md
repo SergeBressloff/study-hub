@@ -27,7 +27,8 @@ Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 - **Adding an IPC channel:** add it to `IpcContract` in `src/shared/ipc.ts`, then implement it in `src/main/ipc.ts`. TypeScript flags any channel that's missing. The renderer calls `window.api.invoke('channel', ...args)`.
 - **Data:** SQLite via `node:sqlite`. The schema is in `src/main/db/schema.ts` (append a migration, never edit a shipped one), and queries are in `src/main/db/repo.ts`. Imported PDFs are copied to `~/Documents/Study Hub/Library/` (to `<profile>/library/` in /check-ui runs). Notes are read and written by `src/main/notes.ts`. Unlinked modules use `~/Documents/Study Hub/Notes/<Module>/` (`<profile>/notes/` in /check-ui runs).
 - **Main → renderer events:** declare them in `IpcEvents` (`src/shared/ipc.ts`), send them with `emit()` in `src/main/ipc.ts`, and listen with `window.api.on(event, cb)`, which returns an unsubscribe function.
-- **Seeing the UI:** use the `/check-ui` skill. It runs the app against a throwaway vault and screenshots it. The `STUDYHUB_*` dev switches are in `src/main/devHooks.ts`.
+- **The agent's context:** each question carries a `<study_context>` snapshot (page, highlights, note) saved with it. Claude gets the PDF as a cached document with citations, and local models get the text extracted by `src/main/pageText.ts`, fitted into 32k tokens. Page citations are `#page=N` Markdown links, shown as chips. The map is in `docs/PLAN.md` ("How the agent's context fits together").
+- **Seeing the UI:** use the `/check-ui` skill. It runs the app against a throwaway vault and screenshots it. The `STUDYHUB_*` dev switches are in `src/main/devHooks.ts`. Agent checks never call a real model: with `STUDYHUB_FAKE_AGENT=1` the answer is canned and ends with "Fake agent saw: …", saying what the model was sent.
 
 ## Conventions
 

@@ -17,11 +17,21 @@ const TABS = [
 /** The agent and the deliverable share this pane as tabs. The deliverable may move to its own pane later. */
 export interface AgentPaneProps {
   reading: Reading | null
+  /** The page the Reading pane is on. */
+  page: number
+  /** A page citation in an answer was clicked. */
+  onGoToPage: (page: number) => void
   collapsed: boolean
   onToggle: () => void
 }
 
-export function AgentPane({ reading, collapsed, onToggle }: AgentPaneProps): React.JSX.Element {
+export function AgentPane({
+  reading,
+  page,
+  onGoToPage,
+  collapsed,
+  onToggle
+}: AgentPaneProps): React.JSX.Element {
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('agent')
 
   if (collapsed) {
@@ -65,7 +75,7 @@ export function AgentPane({ reading, collapsed, onToggle }: AgentPaneProps): Rea
       {tab === 'deliverable' ? (
         <Placeholder>{TABS[1].body}</Placeholder>
       ) : reading ? (
-        <ChatPanel key={reading.id} reading={reading} />
+        <ChatPanel key={reading.id} reading={reading} page={page} onGoToPage={onGoToPage} />
       ) : (
         <Placeholder>Open a reading to chat about it with Claude or a local model.</Placeholder>
       )}

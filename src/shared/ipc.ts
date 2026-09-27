@@ -13,7 +13,14 @@ import type {
   Reading
 } from './types'
 import type { KeyCheck, ModelsStatus, Provider } from './models'
-import type { ChatMessage, ChatSummary, SendInput, SendResult } from './chat'
+import type {
+  ChatMessage,
+  ChatSummary,
+  ContextQuery,
+  ContextSummary,
+  SendInput,
+  SendResult
+} from './chat'
 
 /**
  * Every IPC channel between the renderer and the main process, with its arguments and result.
@@ -81,6 +88,8 @@ export interface IpcContract {
   'agent:send': (input: SendInput) => SendResult
   /** Stops a streaming answer. The text so far is kept. */
   'agent:stop': (runId: string) => void
+  /** What the agent would get with the next question. Null if the reading is gone. */
+  'agent:context': (query: ContextQuery) => ContextSummary | null
 
   /** Answers `app:beforeClose`: unsaved work is saved, so the window can close. */
   'app:readyToClose': () => void

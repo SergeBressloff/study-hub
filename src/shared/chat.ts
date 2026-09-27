@@ -47,6 +47,8 @@ export interface SendInput {
   chatId: string | null
   text: string
   provider: Provider
+  /** The page the Reading pane is on, so the agent knows where the student is. */
+  page: number
 }
 
 /**
@@ -116,4 +118,69 @@ export function usageLine(model: string, provider: Provider, usage: Usage | null
   if (cost !== null) parts.push(`≈ ${formatCost(cost)}`)
   if (usage.cacheReadTokens > 0) parts.push(`${formatTokens(usage.cacheReadTokens)} cached`)
   return parts.join(' · ')
+}
+
+/** What the agent would get with the next question, shown above the question box. */
+export interface ContextSummary {
+  /** How the model gets the reading: the PDF, some or all of its text, or nothing it can read. */
+  reading:
+    | { kind: 'pdf' }
+    | { kind: 'text'; from: number; to: number; pageCount: number }
+    | { kind: 'none'; scanned: boolean }
+  highlights: number
+  /** The reading's note has more than its title. */
+  note: boolean
+  page: number
+}
+
+/** Asks what the agent would get with the next question. */
+export interface ContextQuery {
+  readingId: string
+  chatId: string | null
+  provider: Provider
+  /** The routed model, which decides how big a PDF can go whole. '' if none is set up. */
+  model: string
+  page: number
+}
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
+
+function readingPart(reading: ContextSummary['reading'], long: boolean): string {
+  switch (reading.kind) {
+    case 'pdf':
+      return long ? 'the reading’s PDF' : 'PDF'
+    case 'text': {
+      const all = reading.from === 1 && reading.to === reading.pageCount
+      if (all)
+        return long
+          ? `the text of all ${reading.pageCount} pages`
+          : `text, ${reading.pageCount} pp.`
+      const range = `pp. ${reading.from}–${reading.to} of ${reading.pageCount}`
+      return long ? `the text of ${range} (the reading is too long to fit)` : range
+    }
+    case 'none':
+      if (!long) return reading.scanned ? 'no text (scan)' : 'no text'
+      return reading.scanned
+        ? 'no text from the reading (it has no text layer, probably a scan)'
+        : 'no text from the reading (it couldn’t be read)'
+  }
+}
+
+/** The line above the question box, e.g. "PDF · 7 highlights · note · p. 12". */
+export function contextLine(s: ContextSummary): string {
+  return [
+    readingPart(s.reading, false),
+    s.highlights ? plural(s.highlights, 'highlight') : 'no highlights',
+    s.note ? 'note' : 'no note',
+    `p. ${s.page}`
+  ].join(' · ')
+}
+
+/** The same in a sentence, for its tooltip. */
+export function contextSentence(s: ContextSummary): string {
+  const highlights = s.highlights
+    ? `your ${plural(s.highlights, 'highlight')} with their comments`
+    : 'no highlights yet'
+  const note = s.note ? 'your note on this reading' : 'no note yet'
+  return `With your next question, the agent gets ${readingPart(s.reading, true)}, ${highlights}, ${note}, and that you’re on page ${s.page}.`
 }
