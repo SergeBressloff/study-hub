@@ -87,6 +87,16 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   CREATE INDEX chat_messages_by_chat ON chat_messages(chat_id);
+  `,
+  // 5: each reading's text, page by page, taken from the PDF once for models that can't read
+  // the PDF itself. A scanned page with no text layer is saved as ''.
+  `
+  CREATE TABLE reading_pages (
+    reading_id TEXT NOT NULL REFERENCES readings(id) ON DELETE CASCADE,
+    page       INTEGER NOT NULL,
+    text       TEXT NOT NULL,
+    PRIMARY KEY (reading_id, page)
+  );
   `
 ]
 

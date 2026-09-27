@@ -165,6 +165,30 @@ export function setReadingNotePath(db: DatabaseSync, readingId: string, relPath:
   db.prepare('UPDATE readings SET note_path = ? WHERE id = ?').run(relPath, readingId)
 }
 
+// ---- Page text ----
+
+/** The reading's text, one string per page in page order, or null if it isn't extracted yet. */
+export function getPageTexts(db: DatabaseSync, readingId: string): string[] | null {
+  const rows = db
+    .prepare('SELECT text FROM reading_pages WHERE reading_id = ? ORDER BY page')
+    .all(readingId) as Row[]
+  return rows.length ? rows.map((r) => String(r.text)) : null
+}
+
+/** Saves the reading's text, replacing any saved before. `pages[0]` is page 1. */
+export function savePageTexts(db: DatabaseSync, readingId: string, pages: string[]): void {
+  db.exec('BEGIN')
+  try {
+    db.prepare('DELETE FROM reading_pages WHERE reading_id = ?').run(readingId)
+    const insert = db.prepare('INSERT INTO reading_pages (reading_id, page, text) VALUES (?, ?, ?)')
+    pages.forEach((text, i) => insert.run(readingId, i + 1, text))
+    db.exec('COMMIT')
+  } catch (err) {
+    db.exec('ROLLBACK')
+    throw err
+  }
+}
+
 // ---- Highlights ----
 
 const toHighlight = (r: Row): Highlight => ({
