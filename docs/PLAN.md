@@ -91,13 +91,8 @@ Every phase ends with a **design checkpoint**, where we review the screens and s
 - [ ] Phase 3 — Models + agent ← in progress (plan settled 2026-09-26)
   - [x] `feat/model-settings`: Settings, the Claude key, Ollama detection (merged 2026-09-26)
   - [x] `feat/agent-chat`: providers, router, streaming chat, local-only modules. Checkpoint held (merged 2026-09-26)
-  - [ ] `feat/agent-context` ← in progress: the PDF, highlights and note in context, with page citations (see "Agent context plan" and "Notes for `feat/agent-context`" below)
-    - [x] 1. Each reading's page text, extracted once and kept in SQLite
-    - [x] 2. The context builder, and Gemma's context budget
-    - [x] 3. Claude gets the PDF itself, cached
-    - [x] 4. Clickable page citations
-    - [x] 5. Checks with the fake agent, and the "what the agent sees" line
-  - [ ] `feat/agent-actions`: summarise, check notes, quiz me, insert into note, with a default model and thinking setting per action
+  - [x] `feat/agent-context`: each reading's page text, study context snapshots, the PDF for Claude (cached, with citations), page citation chips and the "what the agent sees" line. Tried by hand with real Claude and Gemma (merged 2026-09-27)
+  - [ ] `feat/agent-actions` ← next: summarise, check notes, quiz me, insert into note, with a default model and thinking setting per action
   - [ ] Learning: the `/add-agent-tool` skill and a prompt-review subagent. Then the Phase 3 design checkpoint.
 - [ ] Phase 4 — Tasks & time management
 - [ ] Phase 5 — Deliverables & practice
@@ -248,20 +243,24 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **Claude gets the PDF (step 3)** as a `document` block at the start of the chat's first question, with citations on and its own cache breakpoint, so it stays cached while the chat after it changes (`document.ts`, `documentBlock` in `providers.ts`). That's for PDFs up to 20 MB (a request can be 32 MB, and base64 adds a third) and 600 pages (100 on Haiku, whose context is 200k).
 - **A bigger PDF goes as its text:** a custom-content document with one block per page, so a citation's block index gives the page. Beyond 400k tokens (100k on Haiku), pages far from the student become "(left out to fit)", keeping each page at its index. A scan too big to send gets the "can't read it" prompt.
 - **Page text is extracted on a reading's first Claude question too,** to count its pages. It's saved, so this happens once.
-- **To check by hand with real Claude:** that `cacheReadTokens` goes up on follow-up questions (the usage line), and that a second question works after an answer with citations (Claude's own blocks, citations included, are sent back unchanged).
 - **Page citations are Markdown links to `#page=12`** (`src/shared/citations.ts`). Claude's citations become `[p. 12](#page=12 "cited passage")` after each cited passage, both while streaming (when the text block ends, since its citations can come after its text) and in the saved text (`claudeAnswerText`). References written as "(p. 12)" or "(pp. 12–14)", as Gemma is asked to cite, become links when shown. Answers sent on to another model carry plain "(p. 12)" instead.
 - **The agent pane shows citations as small chips.** Hovering a Claude chip shows the passage it cites. Clicking one scrolls the Reading pane to the page and outlines the page for a moment. `Workspace` passes the page from the Agent pane to the Reading pane (`goTo`).
 - **The "what the agent sees" line** sits just above the question box, e.g. `PDF · 7 highlights · note · p. 12`, with the full sentence as its tooltip. The main process works it out (`describeContext`, IPC `agent:context`) with the same decisions a question makes (`claudeAccess`, `localAccess`), without building the request. It refreshes when the page, model or chat changes, when the pointer enters the agent pane, and when the question box gets focus.
 - **The fake agent says what it was sent** in a last "Fake agent saw: …" line, which the `agent-context` check reads.
 - **Later, if needed:** the whole PDF is sent with every Claude question (fine for typical 1–10 MB readings). Anthropic's Files API could upload it once instead.
 
-**Notes for `feat/agent-context`** (working notes from the chat slice, not yet decided)
+**How the agent's context fits together** (a map for `feat/agent-context`, 2026-09-27)
 
-- **Where to start:** `src/main/agent/chat.ts` builds each request, `prompts.ts` holds the system prompt, and `providers.ts` turns a saved chat into each provider's messages. Today the agent sees only the reading's title and module name.
-- **Claude gets the PDF itself** as a `document` block, with citations turned on. Limits: 32 MB per request and 600 pages. A bigger reading falls back to extracted text.
-- **Caching:** put the document at the start of the first user turn, with a cache breakpoint after it, and keep the system prompt free of anything that changes (it's cached from the start). The top-level `cache_control` already caches the chat history. Check that `cacheReadTokens` goes up on follow-up questions (it shows in the usage line).
-- **Gemma gets text:** extract each page's text once, in the main process with pdf.js (the legacy build, as in the renderer), and keep it in SQLite. Its context is 32k tokens (`LOCAL_CONTEXT_TOKENS` in `ollama.ts`), which won't fit a long reading. Budget it: the reading's note and highlights first, then the pages around the current one. Scanned PDFs have no text layer, so Gemma can't read them until OCR is added.
-- **Both get** the highlights (page, quoted text, comment) and the reading's note. The reading pane needs to report the current page (`readings:setLastPage` already saves it).
-- **Clicking a citation** ("p. 12") should jump the Reading pane to that page. That needs a way for the agent pane to ask the reading pane to go to a page, a small shared event or callback through `Workspace`.
-- **Not turned on: refusal fallbacks.** Sonnet 5 doesn't need them. Opus 5, Opus 5.5 and Fable models can decline some requests; if the user picks one, consider the API's `fallbacks` option. A declined answer shows as "Claude declined to answer this." today.
-- **Check it** with the `STUDYHUB_FAKE_AGENT=1` flows (extend the fake so it can check what context it received). Try real Claude and Gemma by hand, since checks never call a real model.
+- **A question's path:** `sendMessage` in `src/main/agent/chat.ts` gathers the page, highlights and note (`gatherStudy`), saves the question with its `<study_context>` snapshot (`contextSnapshot` in `context.ts`), then `buildRequest` shapes it per model. Claude: `readingForClaude` (`document.ts`) picks the PDF or its text, and `toClaudeMessages` (`providers.ts`) puts it at the start of the first question with a cache breakpoint. Local: `localAccess`, `readingBlock`, `localStudyContext` and `recentTurns` (`context.ts`) fit everything into 32k tokens.
+- **Page text:** `src/main/pageText.ts` (pdf.js in the main process, table `reading_pages`, migration 5). The snapshots are in `chat_messages.context` and `context_state` (migration 6).
+- **Citations:** `src/main/agent/citations.ts` turns Claude's citations into `#page=N` links as the answer streams. `src/shared/citations.ts` handles links and "(p. N)". `Markdown.tsx` shows them as chips, and `Workspace` passes `goTo` to the Reading pane.
+- **The "what the agent sees" line:** `describeContext` (IPC `agent:context`) → `useAgentContext` → `ContextLine` in `ChatPanel.tsx`.
+- **Checks:** `agent-chat`, `agent-context`, `agent-citations` and `local-only`, all with `STUDYHUB_FAKE_AGENT=1`. The fake answer ends with "Fake agent saw: …" (`describeRequest` in `devHooks.ts`).
+- **Still open:** refusal fallbacks aren't turned on. Sonnet 5 doesn't need them, but Opus 5, Opus 5.5 and Fable models can decline some requests; if one is chosen, consider the API's `fallbacks` option. A declined answer shows as "Claude declined to answer this." Scanned PDFs have no text for Gemma until OCR is added.
+
+**Starting points for `feat/agent-actions`** (not decided yet: settle these with the user when the slice starts)
+
+- **Actions:** summarise, check my notes, quiz me, and "Insert into note" for drafts. The agent never writes notes by itself (Phase 3 plan).
+- **Per-action defaults in Settings:** a model (Claude or local) and a thinking setting. Gemma thinks by default, which is slow (about 12 s for a short answer). The chat checkpoint suggested thinking on for quizzes and checking notes, and maybe off for quick questions. Claude's depth is set with `output_config.effort`; read the `claude-api` skill before choosing, since thinking parameters differ by model.
+- **Where they fit:** each action is a prepared question sent through `sendMessage`, so it gets the same context, snapshots and citations. "Insert into note" needs a way for the agent pane to add text to the open note (`NotesPane`/`useNote`) that respects the vault safeguards (never overwrite a file changed on disk).
+- **Design checkpoint first:** how actions look in the narrow agent pane (buttons, a menu, or slash commands), and what "check my notes" compares the note against.
