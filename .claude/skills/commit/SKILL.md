@@ -59,7 +59,7 @@ Then ask, for example: "Commit these? (and merge to main?)". Wait for a yes. App
   git push origin main
   ```
   `--no-ff` keeps the branch visible in history as one unit.
-- **Push:** the remote is a private GitHub repo. Only `main` is pushed.
+- **Push:** the remote is on GitHub. Only `main` is pushed.
 
 ## 7. Report
 

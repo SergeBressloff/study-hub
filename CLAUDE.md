@@ -22,7 +22,7 @@ Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 
 - `src/main/` is the Electron main process (Node). It owns the filesystem, SQLite, API keys, model calls, MCP servers and Google Calendar. Model code is in `src/main/agent/` (Claude through `@anthropic-ai/sdk`, local models through `ollama`), and secrets go through `src/main/secrets.ts`.
 - `src/preload/` is the only bridge between the two. It exposes a typed `window.api` through `contextBridge`.
-- `src/renderer/src/` is the React UI, with one folder per feature: `features/pdf`, `notes`, `library`, `agent`, `settings`, `tasks`, `workspace`.
+- `src/renderer/src/` is the React UI, with one folder per feature: `features/pdf`, `notes`, `library`, `agent`, `settings`, `workspace`.
 - `src/shared/` holds types, IPC channel contracts and pure logic used by both sides (import as `@shared/...`).
 - **Adding an IPC channel:** add it to `IpcContract` in `src/shared/ipc.ts`, then implement it in `src/main/ipc.ts`. TypeScript flags any channel that's missing. The renderer calls `window.api.invoke('channel', ...args)`.
 - **Data:** SQLite via `node:sqlite`. The schema is in `src/main/db/schema.ts` (append a migration, never edit a shipped one), and queries are in `src/main/db/repo.ts`. Imported PDFs are copied to `~/Documents/Study Hub/Library/` (to `<profile>/library/` in /check-ui runs). Notes are read and written by `src/main/notes.ts`. Unlinked modules use `~/Documents/Study Hub/Notes/<Module>/` (`<profile>/notes/` in /check-ui runs).
@@ -44,7 +44,7 @@ Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 ## Git routine
 
 - **Start every new feature, fix or change on a new branch, before editing any file.** Update `main` first (`git switch main && git pull`), then create the branch (`git switch -c feat/<topic>`). Use `feat/`, `fix/`, `refactor/`, `docs/` or `chore/`. Never edit or commit directly on `main`. If you find yourself on `main` with changes, create the branch before going further. The changes come along with it.
-- **Use one branch per piece of work** (a phase can have several). When it's done and the user agrees, merge it to `main` with `--no-ff`, delete it and push `main` to the private GitHub remote.
+- **Use one branch per piece of work** (a phase can have several). When it's done and the user agrees, merge it to `main` with `--no-ff`, delete it and push `main` to the GitHub remote.
 - **Commit with the `/commit` skill,** and always ask the user before each commit.
 - **Make one commit per working change,** with a Conventional Commits message (`feat(library): …`).
 - **A git pre-commit hook** (`.githooks/pre-commit`, enabled by `npm install`) runs typecheck, lint and tests before every commit.
