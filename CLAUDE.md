@@ -2,11 +2,19 @@
 
 A personal Mac desktop app for studying. It puts the reading (PDF), notes, deliverable and time management side by side, with an AI agent that can use Claude (API) or local models (Gemma via Ollama).
 
-The build plan is in phases 0–6: Foundations → Workspace + PDF → Notes → Models + agent → Tasks & time → Deliverables → MCP. **Read `docs/PLAN.md` at the start of a session.** It has the full plan, the current phase and every design decision made so far. When a phase finishes or a decision is settled, update its Status and Decisions log.
+The build plan is in phases 0–6: Foundations → Workspace + PDF → Notes → Models + agent → Tasks & time → Deliverables → MCP.
+
+**Read `docs/PROGRESS.md` at the start of a session.** The project's documents each do one job:
+
+- `docs/PROGRESS.md` holds the status, next steps, open items and the last five merges. Update it on the branch before merging, and keep it to about a page.
+- `docs/PLAN.md` holds the current plan only. Read it when planning or starting a slice, and change it only when a decision changes the plan.
+- `docs/DECISIONS.md` says why things are the way they are, newest first. Read it when the history matters, and before reopening a settled question. When a decision is settled, add an entry with the decision, why, and what it changed.
+- `docs/ARCHITECTURE.md` maps the parts that span several files. Read it before changing one of them, and update it with the code.
 
 ## Working with the user
 
 - **Claude writes most of the code, and the user is learning Claude Code as the project goes.** When you add or change a skill, hook, rule or setting, explain what it does and why in a sentence or two.
+- **Claude Code learning tasks still to do, one set per phase.** Phase 3: an `/add-agent-tool` skill and a subagent that reviews prompts. Phase 4: writing tests with Claude. Phase 5: a custom slash-command workflow for releases.
 - **Stop for a design checkpoint at the end of each phase,** and before any significant UX or architecture decision. Propose a recommendation instead of picking silently.
 
 ## Commands
@@ -27,7 +35,7 @@ Electron + electron-vite + React 19 + TypeScript + Tailwind v4.
 - **Adding an IPC channel:** add it to `IpcContract` in `src/shared/ipc.ts`, then implement it in `src/main/ipc.ts`. TypeScript flags any channel that's missing. The renderer calls `window.api.invoke('channel', ...args)`.
 - **Data:** SQLite via `node:sqlite`. The schema is in `src/main/db/schema.ts` (append a migration, never edit a shipped one), and queries are in `src/main/db/repo.ts`. Imported PDFs are copied to `~/Documents/Study Hub/Library/` (to `<profile>/library/` in /check-ui runs). Notes are read and written by `src/main/notes.ts`. Unlinked modules use `~/Documents/Study Hub/Notes/<Module>/` (`<profile>/notes/` in /check-ui runs).
 - **Main → renderer events:** declare them in `IpcEvents` (`src/shared/ipc.ts`), send them with `emit()` in `src/main/ipc.ts`, and listen with `window.api.on(event, cb)`, which returns an unsubscribe function.
-- **The agent's context:** each question carries a `<study_context>` snapshot (page, highlights, note) saved with it. Claude gets the PDF as a cached document with citations, and local models get the text extracted by `src/main/pageText.ts`, fitted into 32k tokens. Page citations are `#page=N` Markdown links, shown as chips. The map is in `docs/PLAN.md` ("How the agent's context fits together").
+- **The agent's context:** each question carries a `<study_context>` snapshot (page, highlights, note) saved with it. Claude gets the PDF as a cached document with citations, and local models get the text extracted by `src/main/pageText.ts`, fitted into 32k tokens. Page citations are `#page=N` Markdown links, shown as chips. The map is in `docs/ARCHITECTURE.md`.
 - **Seeing the UI:** use the `/check-ui` skill. It runs the app against a throwaway vault and screenshots it. The `STUDYHUB_*` dev switches are in `src/main/devHooks.ts`. Agent checks never call a real model: with `STUDYHUB_FAKE_AGENT=1` the answer is canned and ends with "Fake agent saw: …", saying what the model was sent.
 
 ## Conventions

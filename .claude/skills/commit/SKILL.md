@@ -23,7 +23,7 @@ Follow these steps every time. The user approves every commit.
 ## 3. Split into logical commits
 
 - Make one commit per finished, working change: a feature, a fix or a refactor. If the diff mixes unrelated changes, propose separate commits and stage them with `git add <paths>`.
-- If the change settles a design decision, its `docs/PLAN.md` entry goes in the same commit.
+- If the change settles a design decision, its `docs/DECISIONS.md` entry goes in the same commit, at the top of the log. If the decision changes the plan, update `docs/PLAN.md` in that commit too.
 
 ## 4. Draft the message (Conventional Commits)
 
@@ -51,6 +51,7 @@ Then ask, for example: "Commit these? (and merge to main?)". Wait for a yes. App
 ## 6. Commit, then merge and push when the work is finished
 
 - **Commit:** `git add …` then `git commit -F -` with a heredoc (keeps the message's formatting).
+- **Progress,** just before merging: update `docs/PROGRESS.md` on the branch (status, next steps, open items, and one entry under "Recent updates", keeping the last five) and commit it as `docs(progress): …`.
 - **Merge,** when the piece of work is done and the user agrees:
   ```bash
   git switch main
