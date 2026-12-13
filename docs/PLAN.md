@@ -249,6 +249,10 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 - **The fake agent says what it was sent** in a last "Fake agent saw: …" line, which the `agent-context` check reads.
 - **Later, if needed:** the whole PDF is sent with every Claude question (fine for typical 1–10 MB readings). Anthropic's Files API could upload it once instead.
 
+**Getting ready to go public (2026-12-13)**
+
+- **`/check-ui` keeps its window painting when other windows cover it.** macOS stops drawing covered windows, which made flows time out (`ELECTRON_CLI_ARGS` in `run.sh`).
+
 **How the agent's context fits together** (a map for `feat/agent-context`, 2026-09-27)
 
 - **A question's path:** `sendMessage` in `src/main/agent/chat.ts` gathers the page, highlights and note (`gatherStudy`), saves the question with its `<study_context>` snapshot (`contextSnapshot` in `context.ts`), then `buildRequest` shapes it per model. Claude: `readingForClaude` (`document.ts`) picks the PDF or its text, and `toClaudeMessages` (`providers.ts`) puts it at the start of the first question with a cache breakpoint. Local: `localAccess`, `readingBlock`, `localStudyContext` and `recentTurns` (`context.ts`) fit everything into 32k tokens.

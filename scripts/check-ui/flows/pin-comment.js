@@ -36,7 +36,7 @@
   const comment = async (span, word, text) => {
     const at = select(span, span.textContent.indexOf(word), 30)
     ;(await until(() => byText('[role="toolbar"] button', 'Comment'))).click()
-    setValue(await until(() => document.querySelector('textarea')), text)
+    setValue(await until(() => document.querySelector('textarea[aria-label=Comment]')), text)
     await sleep(100)
     byText('button', 'Save').click()
     await sleep(300)
@@ -106,11 +106,11 @@
 
   // Clicking a pinned card opens its editor, and that card steps aside meanwhile.
   pinnedCards()[0].click()
-  const ta = await until(() => document.querySelector('textarea'))
+  const ta = await until(() => document.querySelector('textarea[aria-label=Comment]'))
   if (!ta.value.includes('four tools')) throw new Error('editor lacks the comment')
   if (pinnedCards().length !== 1) throw new Error('the edited card did not step aside')
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-  await until(() => !document.querySelector('textarea'))
+  await until(() => !document.querySelector('textarea[aria-label=Comment]'))
   await until(() => pinnedCards().length === 2)
 
   // The filled pin unpins the second one.

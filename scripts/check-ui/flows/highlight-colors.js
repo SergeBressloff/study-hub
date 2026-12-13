@@ -56,7 +56,8 @@
 
   // Comment opens the editor for that highlight, without making another.
   byText('[role="toolbar"] button', 'Comment').click()
-  const editor = (await until(() => document.querySelector('textarea'))).parentElement
+  const editor = (await until(() => document.querySelector('textarea[aria-label=Comment]')))
+    .parentElement
   if (toolbar()) throw new Error('the toolbar stayed open with the editor')
   if ((await saved()).length !== 1) throw new Error('Comment made a second highlight')
   if (dot(editor, 'blue').getAttribute('aria-pressed') !== 'true')
@@ -69,7 +70,7 @@
     throw new Error('the page did not show the picked colour')
   })
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-  await until(() => !document.querySelector('textarea'))
+  await until(() => !document.querySelector('textarea[aria-label=Comment]'))
   await until(() => drawn() === blue, 1000).catch(() => {
     throw new Error('Esc did not put the old colour back')
   })
@@ -83,11 +84,11 @@
       clientY: r.top + r.height / 2
     })
   )
-  let ed = (await until(() => document.querySelector('textarea'))).parentElement
+  let ed = (await until(() => document.querySelector('textarea[aria-label=Comment]'))).parentElement
   dot(ed, 'yellow').click()
   await sleep(100)
   document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
-  await until(() => !document.querySelector('textarea'))
+  await until(() => !document.querySelector('textarea[aria-label=Comment]'))
   await sleep(300)
   list = await saved()
   if (list[0].color !== 'yellow') throw new Error('click-away did not save: ' + list[0].color)
@@ -101,7 +102,7 @@
       clientY: r.top + r.height / 2
     })
   )
-  ed = (await until(() => document.querySelector('textarea'))).parentElement
+  ed = (await until(() => document.querySelector('textarea[aria-label=Comment]'))).parentElement
   dot(ed, 'pink').click()
   await sleep(200)
   return 'toolbar stays open, recolours, Comment reuses it; editor previews, Esc reverts, click-away saves'
