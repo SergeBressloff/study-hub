@@ -251,6 +251,7 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 
 **Getting ready to go public (2026-12-13)**
 
+- **No Deliverable tab until Phase 5.** It only held a placeholder, so the Agent pane now has a plain header like the others. Where the deliverable goes is open again (it was going to be a tab here).
 - **`/check-ui` keeps its window painting when other windows cover it.** macOS stops drawing covered windows, which made flows time out (`ELECTRON_CLI_ARGS` in `run.sh`).
 
 **How the agent's context fits together** (a map for `feat/agent-context`, 2026-09-27)
