@@ -42,7 +42,7 @@ function accessLines(access: ReadingAccess): string {
         ? `The reading has no text layer (it’s probably a scan), so you can’t read it. ${CANT_READ}`
         : `The reading’s text couldn’t be read from its PDF, so you can’t see it. ${CANT_READ}`
     case 'text':
-      return `The reading’s text is below, inside <reading> tags, with each page marked like [Page 12]. Its figures and images aren’t included.${partial(access.from, access.to, access.pageCount, '')} When you draw on the reading, cite the page in brackets, like (p. 12), so the student can jump to it.`
+      return `The reading’s text is below, inside <reading> tags, with each page marked like [Page 12]. Its figures and images aren’t included.${partial(access.from, access.to, access.pageCount, '')} When you draw on the reading, cite the page in brackets, like (p. 12), so the student can jump to it. Take the number from the [Page 12] mark above the passage, never from a page number printed in the text: in a journal or a book, the two are different.`
   }
 }
 

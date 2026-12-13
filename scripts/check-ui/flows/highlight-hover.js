@@ -41,7 +41,7 @@
   const commented = select(spans[i], spans[i].textContent.indexOf('nodality'), 40)
   ;(await until(() => byText('[role="toolbar"] button', 'Comment'))).click()
   setValue(
-    await until(() => document.querySelector('textarea')),
+    await until(() => document.querySelector('textarea[aria-label=Comment]')),
     "Hood's NATO scheme:\nthe four tools of government"
   )
   await sleep(100)
@@ -101,7 +101,7 @@
   move(m.left + m.width / 2, m.top + m.height / 2, markers[0])
   await until(card)
   card().click()
-  let ta = await until(() => document.querySelector('textarea'))
+  let ta = await until(() => document.querySelector('textarea[aria-label=Comment]'))
   if (!ta.value.includes('the four tools')) throw new Error('editor lacks the comment')
   if (document.activeElement !== ta) throw new Error('the editor did not focus its text area')
 
@@ -109,17 +109,17 @@
   setValue(ta, 'Discard me')
   await sleep(100)
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-  await until(() => !document.querySelector('textarea'))
+  await until(() => !document.querySelector('textarea[aria-label=Comment]'))
   move(commented.x, commented.y)
   await until(() => card()?.textContent.includes('the four tools'))
 
   // Clicking away saves.
   card().click()
-  ta = await until(() => document.querySelector('textarea'))
+  ta = await until(() => document.querySelector('textarea[aria-label=Comment]'))
   setValue(ta, ta.value + '\nSaved by clicking away')
   await sleep(100)
   page.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
-  await until(() => !document.querySelector('textarea'))
+  await until(() => !document.querySelector('textarea[aria-label=Comment]'))
   // The saved comment shows on hover, and the card stays up for the screenshot.
   move(commented.x, commented.y)
   await until(() => card()?.textContent.includes('Saved by clicking away'))

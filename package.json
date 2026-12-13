@@ -1,7 +1,7 @@
 {
   "name": "study-hub",
   "version": "1.0.0",
-  "description": "A study workspace: PDF reading, notes, deliverables, tasks and multi-model AI in one place",
+  "description": "A Mac study app: PDF reading, Markdown notes and an AI agent side by side",
   "main": "./out/main/index.js",
   "author": "Serge Bressloff",
   "scripts": {

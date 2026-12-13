@@ -19,9 +19,7 @@
   byText('[role="dialog"] button', 'Create').click()
 
   const editor = await until(() =>
-    [...document.querySelectorAll('.cm-content')].find((e) =>
-      e.textContent.includes('Essay ideas')
-    )
+    [...document.querySelectorAll('.cm-content')].find((e) => e.textContent.includes('Essay ideas'))
   )
   editor.focus()
   const sel = window.getSelection()

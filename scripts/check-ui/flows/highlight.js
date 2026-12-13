@@ -60,14 +60,17 @@
   if (document.querySelector('[aria-label="Highlights list"]')) throw new Error('list stayed open')
 
   // Picking it in the list scrolls there and then opens its editor, just below the highlight.
-  const opened = await until(() => document.querySelector('textarea'), 3000).catch(() => {
+  const opened = await until(
+    () => document.querySelector('textarea[aria-label=Comment]'),
+    3000
+  ).catch(() => {
     throw new Error('the editor did not open from the list')
   })
   const first = document.querySelector('[data-page="1"] .mix-blend-multiply > div')
   const gap = opened.getBoundingClientRect().top - first.getBoundingClientRect().bottom
   if (gap < 0 || gap > 40) throw new Error(`editor is not just below the highlight (${gap} px)`)
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-  await until(() => !document.querySelector('textarea'))
+  await until(() => !document.querySelector('textarea[aria-label=Comment]'))
 
   // The list's trash button deletes a highlight and the list stays open.
   byText('button', 'Highlights (').click()
@@ -90,7 +93,7 @@
     .dispatchEvent(
       new MouseEvent('click', { bubbles: true, clientX: m.left + 5, clientY: m.top + m.height / 2 })
     )
-  const ta = await until(() => document.querySelector('textarea'))
+  const ta = await until(() => document.querySelector('textarea[aria-label=Comment]'))
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(
     ta,
     "Hood's NATO scheme"

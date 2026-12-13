@@ -34,8 +34,28 @@ export function pageFromHref(href: string | undefined): number | null {
 /** A page link already in the text, title included. */
 const LINK = /\[[^\]\n]*\]\(#page=\d+(?: "(?:[^"\\]|\\.)*")?\)/g
 
-/** "(p. 12)", "(pp. 12–14)", "(page 12)" and the like, as a model writes them. */
-const WRITTEN = /\((?:pp?\.|pages?)\s*(\d+)(?:\s*[–-]\s*(\d+))?\)/gi
+/** One page or range, with or without its "p." ("p. 12", "pp. 12–14", "page 12", "9"). */
+const ITEM = /(?:(pp?\.|pages?)\s*)?(\d+)(?:\s*[–-]\s*(\d+))?/gi
+
+/** A bracketed reference as a model writes it, to one or more items: "(p. 12)", "(p. 1, p. 2)". */
+const WRITTEN = new RegExp(
+  `\\((?=p)${ITEM.source}(?:\\s*(?:,\\s*and\\b|[,;&]|and\\b)\\s*${ITEM.source})*\\)`,
+  'gi'
+)
+
+/**
+ * The pages in a reference that matched `WRITTEN`, or null if one of its numbers may not be a
+ * page: a long one without a "p." is more likely a year, as in "(p. 12, 1983)".
+ */
+function writtenPages(reference: string): PageRef[] | null {
+  const refs: PageRef[] = []
+  for (const [, label, a, b] of reference.matchAll(ITEM)) {
+    if (!label && a.length > 3) return null
+    const from = Number(a)
+    refs.push({ from, to: Math.max(from, Number(b ?? a)) })
+  }
+  return refs
+}
 
 /** Applies `fn` to the text between page links, leaving the links as they are. */
 function outsideLinks(text: string, fn: (part: string) => string): string {
@@ -48,14 +68,13 @@ function outsideLinks(text: string, fn: (part: string) => string): string {
   return out + fn(text.slice(last))
 }
 
-/** Turns references written as "(p. 12)" or "(pp. 12–14)" into page links. */
+/**
+ * Turns references written as "(p. 12)", "(pp. 12–14)" or "(p. 1, p. 2)" into page links, one
+ * for each page or range.
+ */
 export function linkPageRefs(text: string): string {
   return outsideLinks(text, (part) =>
-    part.replace(WRITTEN, (_m, a: string, b?: string) => {
-      const from = Number(a)
-      const to = b ? Number(b) : from
-      return pageLink({ from, to: to >= from ? to : from })
-    })
+    part.replace(WRITTEN, (written) => writtenPages(written)?.map(pageLink).join(' ') ?? written)
   )
 }
 

@@ -35,6 +35,10 @@ if [ -n "$flow" ]; then
   cat "$here/helpers.js" "$flow" > "$script"
 fi
 
+# macOS stops painting a window that other windows cover, which made flows time out. These
+# Chromium switches keep it painting (electron-vite passes them on to Electron).
+export ELECTRON_CLI_ARGS='["--disable-backgrounding-occluded-windows","--disable-renderer-backgrounding","--disable-background-timer-throttling"]'
+
 cd "$root"
 STUDYHUB_USER_DATA="$work/profile" \
 STUDYHUB_FIXTURE="$work/fixture.json" \
