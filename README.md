@@ -33,7 +33,7 @@ A few decisions behind it:
 
 ## Status
 
-Reading, highlights, notes and the agent chat all work. Next are one-click actions: summarise, check my notes, and quiz me. Tasks and time planning, writing up deliverables, and MCP integrations are planned but not built. The full plan and the reasoning behind each design decision are in [docs/PLAN.md](docs/PLAN.md).
+Reading, highlights, notes and the agent chat all work. Next are one-click actions: summarise, check my notes, and quiz me. Tasks and time planning, writing up deliverables, and MCP integrations are planned but not built. See the [plan](docs/PLAN.md), the [progress so far](docs/PROGRESS.md) and the [reasoning behind each design decision](docs/DECISIONS.md).
 
 ## Run it
 
