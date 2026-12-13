@@ -253,6 +253,7 @@ Decisions made at design checkpoints. Add a line here each time one gets settled
 
 - **No Deliverable tab until Phase 5.** It only held a placeholder, so the Agent pane now has a plain header like the others. Where the deliverable goes is open again (it was going to be a tab here).
 - **`/check-ui` keeps its window painting when other windows cover it.** macOS stops drawing covered windows, which made flows time out (`ELECTRON_CLI_ARGS` in `run.sh`).
+- **Pages cited together are separate chips:** "(p. 1, p. 2)", "(pp. 3–4; p. 9)" and "(p. 7, 9)". A longer bare number isn't taken for a page, since it's probably a year.
 
 **How the agent's context fits together** (a map for `feat/agent-context`, 2026-09-27)
 

@@ -36,6 +36,25 @@ describe('linkPageRefs', () => {
     )
   })
 
+  it('links each page when several are cited together', () => {
+    expect(linkPageRefs('It moves more water (p. 1, p. 2).')).toBe(
+      'It moves more water [p. 1](#page=1) [p. 2](#page=2).'
+    )
+    expect(linkPageRefs('(pp. 3–4; p. 9) and (p. 1 and p. 2)')).toBe(
+      '[pp. 3–4](#page=3) [p. 9](#page=9) and [p. 1](#page=1) [p. 2](#page=2)'
+    )
+    expect(linkPageRefs('(p. 7, 9)')).toBe('[p. 7](#page=7) [p. 9](#page=9)')
+    expect(linkPageRefs('(pp. 1, 3-4, and 12) and (pages 5 & 6)')).toBe(
+      '[p. 1](#page=1) [pp. 3–4](#page=3) [p. 12](#page=12) and [p. 5](#page=5) [p. 6](#page=6)'
+    )
+  })
+
+  it('doesn’t take a year after a page for another page', () => {
+    for (const text of ['(p. 12, 1983)', '(pp. 12–14, 1983)', '(p. 12, see above)']) {
+      expect(linkPageRefs(text)).toBe(text)
+    }
+  })
+
   it('leaves other brackets and existing links alone', () => {
     const claude = 'A detector [p. 2](#page=2 "as shown (p. 9)") (1983).'
     expect(linkPageRefs(claude)).toBe(claude)
